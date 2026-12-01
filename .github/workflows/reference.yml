@@ -39,7 +39,12 @@ jobs:
           REQUESTED: ${{ inputs.version }}
         run: |
           current="$(cat models/VERSION)"
-          version="${REQUESTED:-$(git ls-remote --tags --refs https://github.com/aws/aws-cli.git '2.*' | sed 's|.*refs/tags/||' | sort -V | tail -n 1)}"
+          version="${REQUESTED:-$(git ls-remote --tags --refs https://github.com/aws/aws-cli.git '2.*' \
+            | sed -nE 's|^.*refs/tags/(2\.[0-9]+\.[0-9]+)$|\1|p' | sort -V | tail -n 1)}"
+          if [ -z "$version" ]; then
+            echo "No stable AWS CLI v2 tag found." >&2
+            exit 1
+          fi
           branch="reference/$version"
           if [ "$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n 1)" = "$current" ]; then
             echo "The reference is $current; $version is not newer."
@@ -59,7 +64,9 @@ jobs:
         id: old
         run: echo "src=$(nix develop --command printenv AWSR_REFERENCE_SRC)" >>"$GITHUB_OUTPUT"
       - if: steps.target.outputs.update
-        run: scripts/update-reference.sh "${{ steps.target.outputs.version }}"
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+        run: scripts/update-reference.sh "$VERSION"
       - if: steps.target.outputs.update
         id: check
         continue-on-error: true

@@ -12,7 +12,12 @@ current="$(cat models/VERSION)"
 
 sri() { nix hash convert --hash-algo sha256 --to sri "$1"; }
 src_hash="$(sri "$(nix-prefetch-url --unpack "https://github.com/aws/aws-cli/archive/refs/tags/$version.tar.gz" 2>/dev/null)")"
-exe_hash="$(sri "$(nix-prefetch-url "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-$version.zip" 2>/dev/null)")"
+exe_url="https://awscli.amazonaws.com/awscli-exe-linux-x86_64-$version.zip"
+if ! exe_checksum="$(nix-prefetch-url "$exe_url")"; then
+  printf 'Failed to fetch the AWS CLI installer ZIP: %s\n' "$exe_url" >&2
+  exit 1
+fi
+exe_hash="$(sri "$exe_checksum")"
 
 sed -i \
   -e "s/rev = \"$current\"/rev = \"$version\"/" \

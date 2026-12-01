@@ -38,7 +38,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "acm",
-        "d772993a396f9474b4f2544ac3164306c2a73177544e317f5d127d8575afefb7",
+        "16e85c9c7793dff10875dfef09e2909f5271d81ca6adbb2457fd9cab9b23804a",
     ),
     (
         "acm-pca",
@@ -97,6 +97,10 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
         "76fb090dbf0341bca53c6f14a8e7ceeda058cae905f319b14c2c34e9ca456cfc",
     ),
     (
+        "appconfigcloudextension",
+        "35ea6c91c4657f737ad0ea10228e17ddb1b287bf2d74e683309a1925e34d4620",
+    ),
+    (
         "appconfigdata",
         "a7a14616eb06ef945ee45cf504d85a811a34433bf9bf723086ec4a07cd008e4b",
     ),
@@ -131,6 +135,10 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     (
         "appmesh",
         "a65191885708d0125a179555a6dfaac417576254d0002f4ab358006fc43b1ee6",
+    ),
+    (
+        "appmonetization",
+        "8bdf73908d846b6289dcfa6595b8c893194632d913721a45f40bff9b31554db6",
     ),
     (
         "apprunner",
@@ -178,7 +186,11 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "backup",
-        "0b7c0a7a68c21235c786262e1b9b1ca8e318d931122e828bd392b14dec03abe9",
+        "512e86ebbe1398e0b3b4ab84329045c49796f25b0c4d8c93b3b2be10b72285b9",
+    ),
+    (
+        "backup-external",
+        "07ca09a332e062d0f306347ee8cc239c41815f28de91421b41422c338ff8e8c8",
     ),
     (
         "backup-gateway",
@@ -214,7 +226,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "bedrock-agent",
-        "ceb80e845d721bbc43fdd57517376fe069bd9cd849e6c3078672a974e011765d",
+        "b5374bf14a5555d4b169d546677657fdfb246ba8d8f2af619fb1ba7363984922",
     ),
     (
         "bedrock-agent-runtime",
@@ -222,11 +234,11 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "bedrock-agentcore",
-        "9665050b73a5e2f803495edf363aefd60679210d163749a3087b001a63f8215f",
+        "b8ec713aed5e635954f1419c33f5fa629384c80174e2c53a4abfcb1806ebd51c",
     ),
     (
         "bedrock-agentcore-control",
-        "ba74341cdfe73f0438c3386d78183d5753cc182a585f7ae12ed58d9d18076afb",
+        "213b1b8c4585f056088002f59d8fbce862004b69065811fe1a4ef2cc83b816d1",
     ),
     (
         "bedrock-data-automation",
@@ -309,8 +321,12 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
         "6aa2a282e807885d644bde60905e4c1082b332d98b6a1e2daf7f910d0c513ac2",
     ),
     (
+        "cloudextensions",
+        "e60e32cf8472275df5e86c74dd1a6990507dd0ae7549809d4fe75f01b7077d2d",
+    ),
+    (
         "cloudformation",
-        "621ab0b614f8ddd40b7d261ad3311d4f0c2a515a9417a83f07ed9bbb206f3954",
+        "907feaad9bf0def75e2690a4c4480f50934cca40179ab19ee581870b74e4333c",
     ),
     (
         "cloudfront",
@@ -350,7 +366,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "cloudwatchomni",
-        "16b41c4f8d4fb7112f7fee6b47a0c95499815cf50881ace64334ab2c680947ef",
+        "5af8cd13b750df29a5a0fa5f052910796634dff58acb4c31a15c296b9a1c7fb9",
     ),
     (
         "codeartifact",
@@ -426,7 +442,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "connect",
-        "895c1762eda7b5417f066a89065de3f910f2b1f09ce1670c66d2763a02607eb9",
+        "ab16554d59d29f25899cb2175ad81e7340325491c4fe858aee2d987205ab5d18",
     ),
     (
         "connect-contact-lens",
@@ -473,12 +489,20 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
         "b2ac7490792d8d203de47e4971ce203a1b239ad1d42ff2c62d1aef8fdb5fa64a",
     ),
     (
+        "credentialbroker",
+        "030c032fb643fb6035fbb338c8ea953e30d323b3eb1137a4c1b680eddfa0eb68",
+    ),
+    (
+        "credentialbroker-control",
+        "e4effd7ba18056c2d9d77fa090583a11c88a66c64cc17894f6f632109c4a4d32",
+    ),
+    (
         "cur",
         "e67a63d352f63578ac999005678ac0df73f4fba2e619df53048298749624095f",
     ),
     (
         "customer-profiles",
-        "9515fc45cbf1738a85bc8e71951b587d11e4e60ab6cfb3a61fa3debdbd873074",
+        "f06973292af96048ac1c0cb21b7d83559d2b52ede322469de7a0efdd032e0be4",
     ),
     (
         "databrew",
@@ -534,7 +558,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "dlm",
-        "6dd56a7c1dc02d0f84d8eb282ca490472c1d68800a14ecdbd710a40b793bd11f",
+        "f1c489fa9a5f5706be923fc23ec349c4099d2c05b9cfbd4ef7e721df92fb4a7d",
     ),
     (
         "dms",
@@ -578,7 +602,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "ec2",
-        "8a4c7b292392271cb13e66ef17490b9b78d4dcb7e7f57086597a82ce324d2387",
+        "ee0c13d25a8a4dda0a213675d46930b1e3eb3926d415ea84ab240ea50d5816fa",
     ),
     (
         "ec2-instance-connect",
@@ -586,11 +610,11 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "ecr",
-        "5b4ccf7617b72bf05d4d04a85b8b70e3cbddba548bc1ef6846612b95511ca20b",
+        "60b4f86607851d58706c1ab11326cfc106fbd492c5128e916126e46b4223088e",
     ),
     (
         "ecr-public",
-        "ab150a0d51d4a5606698f455b6bac1a4bdb636597a1ad3e54c678be808736fbc",
+        "d96a0a0fce847b0eeb49f4a521eb1bd00e165bddffc778c7dabb9e1602b33b93",
     ),
     (
         "ecs",
@@ -598,7 +622,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "efs",
-        "7fc42539a27a4b5e094af7773bc318d366bf2b1276797a643959fe78bae214f9",
+        "c7ed8f95d8de57a7ef90244d077770a4c8abd3c0f5af275ad8b3753f558d90c2",
     ),
     (
         "eks",
@@ -634,7 +658,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "emr",
-        "07b7a00af336f9ebc585f17f87525ad4d0f296d8ae07eb6d090fcfd18eaac8c6",
+        "d1b0a698bf58ec6c232e2002e1df2ffb81d9fcdcd1e66ecba80c399486aa13f5",
     ),
     (
         "emr-containers",
@@ -726,7 +750,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "glue",
-        "d5f031d65383e60b7e3ce6714dcf94382f79dda8fe2d0876c4637542217e9258",
+        "30b68026b956ba02e38a71642b932488db4666ef700dac2303ae02fa18320aa9",
     ),
     (
         "grafana",
@@ -918,7 +942,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "lakeformation",
-        "f66d6ce968691f37ad9b90613c7d3b00ca4c2e33a93c6e1c144dd031932f5902",
+        "020817a1b66c59b236b0068d9ada0daec73e23f0b6569a7ad2b5f2f709d6e311",
     ),
     (
         "lambda",
@@ -1126,7 +1150,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "mwaa-serverless",
-        "d64887f6355c4d1ec061a7ffdbf226d1ba1abfa0392a9e7098bcd554431285aa",
+        "eb96be7678a26ad53547963956db3597810656449aae4e0f582a4afc85051f72",
     ),
     (
         "neptune",
@@ -1154,7 +1178,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "networkmanager",
-        "11b18e9d93351afec9744825ed8b42515e36590e4aeac84a44e92b8aea8f6fd6",
+        "52434180f8692ae831e97ea323ba3db0f31a40f3767a2c6d1cbe3ed99663f1f3",
     ),
     (
         "networkmonitor",
@@ -1346,7 +1370,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "redshift",
-        "294214c12976a9c4ba7f9f8bb2168a41651839fcf18f95beb6a8470e4a8b2120",
+        "24f47c44401fbdabf57f2b5150812a9cca4ea64595f5f9c435d45e7dd9851f28",
     ),
     (
         "redshift-data",
@@ -1354,7 +1378,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "redshift-serverless",
-        "30607cdc8acdfcbe123428f52c4b517c95b211e5f3c2d6687a05e47311cb8ae7",
+        "e99f126f5c56066984f45389234396453e5a7513b22652e4249b2d7c9ddd05bf",
     ),
     (
         "rekognition",
@@ -1434,7 +1458,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "s3files",
-        "1596ea55cda2866a27da095e5ddba15c48f06e1ce2e0c4f4dbed7ba285ffd980",
+        "85bcff96dbd985479197bba92f009a3bfe649c2ba76ef344421b4e9a18797c94",
     ),
     (
         "s3outposts",
@@ -1442,7 +1466,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "s3tables",
-        "0d39a5ab56d812f69d18ede6b6c89bf3e8b07bc4f129c89f10eac43893f61a6d",
+        "75ebc2afbec6f077600d82fabf865f0482c07507bc0634305fd51fa4b14c1a23",
     ),
     (
         "s3vectors",
@@ -1450,7 +1474,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "sagemaker",
-        "f661c9a3a95639ffe43cebc59e8c6cf5686654d1894d9cd4f1f0ba1aa242aa9a",
+        "aa938d617693584104e96c28466ed835407f4e37cacd16cca14bd766d8b77dfc",
     ),
     (
         "sagemaker-a2i-runtime",
@@ -1762,7 +1786,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "workspaces",
-        "a0988b8bb516823d6cd51f169fe14fbb01af43eeb8fe6d837e83d0531e780da0",
+        "4c0cbf2a60e13814fba5d257424d64929701696305ae2f255dd5c983c482e593",
     ),
     (
         "workspaces-instances",
@@ -1782,7 +1806,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "s3api",
-        "38c2b5e7d10fd5bc56d3b53c6811ff7b947f7776cd5f2a26186a8744cc634a76",
+        "ff1ad5ae0974c411a785dd6734d56d88a3282fae8b5d7c9350061fc643298f08",
     ),
     (
         "deploy",
@@ -1799,5 +1823,9 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     (
         "eventsv2",
         "b780c2a747943493d19f1135dbf0050047d4b8df7c12e6461bb01665866721ba",
+    ),
+    (
+        "amplifygen3-api",
+        "481ef48de980c51563b35af0cff63afd424885945f55e0ce93ff8c878bbb602b",
     ),
 ];

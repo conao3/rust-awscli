@@ -1,5 +1,5 @@
 .. meta::
-   :description: Use the AWS CLI 2.42.5 to run the configure list command.
+   :description: Use the AWS CLI 2.43.0 to run the configure list command.
 
 
 

@@ -438,6 +438,16 @@ fn help_args<'a>(
                     .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string)),
                 synopsis: string("sy"),
                 undocumented: flag("u"),
+                choices: r
+                    .get("ch")
+                    .and_then(Node::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Node::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
                 model,
                 name,
             }
@@ -763,9 +773,14 @@ fn document_with(req: &HelpRequest, adjust: &dyn Fn(&mut Page<'_>)) -> Result<St
             let refs = collect_models(records, &custom, &mut owned);
             let defs = collect_defs(&refs, &mut owned, None);
             let args = help_args(records, &refs, &defs, &custom, &owned, None, None, false);
+            let event_class = spec
+                .get("event_class")
+                .and_then(Node::as_str)
+                .map(str::to_string)
+                .unwrap_or_else(|| path.join("."));
             let mut page = Page::new(
                 &s("name"),
-                &path.join("."),
+                &event_class,
                 Kind::Basic {
                     description: s("description"),
                     synopsis: s("synopsis"),
@@ -786,12 +801,21 @@ fn document_with(req: &HelpRequest, adjust: &dyn Fn(&mut Page<'_>)) -> Result<St
                     .unwrap_or_default()
             };
             let undocumented = names("undocumented");
+            let subcommand_aliases = names("subcommand_aliases");
             let commands = names("commands");
             page.has_commands = !commands.is_empty();
             page.commands = commands
                 .into_iter()
-                .filter(|c| !undocumented.contains(c))
+                .filter(|c| !undocumented.contains(c) && !subcommand_aliases.contains(c))
                 .collect();
+            if let Some(summaries) = spec.get("subcommand_summaries").and_then(Node::as_object) {
+                for (k, v) in summaries.iter() {
+                    if let Some(s) = v.as_str() {
+                        page.subcommand_summaries
+                            .insert(k.to_string(), s.to_string());
+                    }
+                }
+            }
             adjust(&mut page);
             page.generate()
         }

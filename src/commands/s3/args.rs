@@ -274,7 +274,12 @@ pub(crate) fn arg_table(name: &str) -> Vec<ArgDef> {
         "presign" => {
             let mut e = integer(opt("expires-in"));
             e.action.default = NsVal::Int(3600.into());
-            vec![positional("path", None), e]
+            vec![
+                positional("path", None),
+                e,
+                opt("upload-id"),
+                integer(opt("part-number")),
+            ]
         }
         "cp" | "mv" | "sync" => {
             let mut t = vec![paths2()];

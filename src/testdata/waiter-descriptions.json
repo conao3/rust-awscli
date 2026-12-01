@@ -1,6 +1,6 @@
 {
- "desc_count": 418,
- "desc_sha256": "c4b7a68324d8c5570e18ccd7cab17752df1c81a5312b6c6dfb72b510e3cf08ce",
+ "desc_count": 435,
+ "desc_sha256": "ede675345c75d1e3dc9f3c81cf5ede35984057eaf7d6f7fe0d62229cbb6262ad",
  "desc_sample": [
   "Wait until JMESPath query Reservations[].Instances[].State.Name returns running for all elements when polling with ``describe-instances``. It will poll every 15 seconds until a successful state has been reached. This will exit with a return code of 255 after 40 failed checks.",
   "Wait until 200 response is received when polling with ``head-bucket``. It will poll every 5 seconds until a successful state has been reached. This will exit with a return code of 255 after 20 failed checks.",

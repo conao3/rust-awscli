@@ -38,6 +38,7 @@ pub(crate) struct HelpArg<'a> {
     pub nargs: Option<String>,
     pub synopsis: Option<String>,
     pub undocumented: bool,
+    pub choices: Vec<String>,
     pub model: Option<Shape<'a>>,
 }
 
@@ -82,6 +83,7 @@ pub(crate) struct Page<'a> {
     /// Whether the command table is non-empty (including undocumented
     /// commands).
     pub has_commands: bool,
+    pub subcommand_summaries: IndexMap<String, String>,
     pub related_items: Vec<String>,
     doc: ReSTDocument,
     arg_groups: IndexMap<String, Vec<String>>,
@@ -452,6 +454,7 @@ impl<'a> Page<'a> {
             args,
             commands: Vec::new(),
             has_commands: false,
+            subcommand_summaries: IndexMap::new(),
             related_items: Vec::new(),
             doc: ReSTDocument::new(),
             arg_groups,
@@ -761,7 +764,7 @@ impl<'a> Page<'a> {
                 } else {
                     format!("{} <value>", arg.cli_name)
                 };
-                let option_str = if arg.required || arg.positional_arg {
+                let option_str = if arg.required || arg.positional_arg || arg.document_as_required {
                     option_str
                 } else {
                     format!("[{option_str}]")
@@ -855,6 +858,16 @@ impl<'a> Page<'a> {
         }
         self.doc.dedent();
         self.doc.new_paragraph();
+        if !arg.choices.is_empty() {
+            self.doc.indent();
+            self.doc.start_ul();
+            for choice in &arg.choices {
+                self.doc.li(&format!("``{choice}``"));
+            }
+            self.doc.end_ul();
+            self.doc.dedent();
+            self.doc.new_paragraph();
+        }
         if self.event_class == "route53.create-hosted-zone" && arg.name == "hosted-zone-config" {
             self.doc.include_doc_string(
                 "<p>Note do <b>not</b> include <code>PrivateZone</code> in this input structure. Its value is returned in the output to the command.</p>",
@@ -1234,7 +1247,13 @@ impl<'a> Page<'a> {
     fn doc_subitem(&mut self, name: &str) {
         match self.kind {
             Kind::Provider { .. } | Kind::Service { .. } => self.doc.tocitem(name),
-            Kind::Basic { .. } if self.has_commands => self.doc.tocitem(name),
+            Kind::Basic { .. } if self.has_commands => {
+                if let Some(summary) = self.subcommand_summaries.get(name) {
+                    self.doc.li(&format!("{name} - {summary}"));
+                } else {
+                    self.doc.tocitem(name);
+                }
+            }
             _ => {}
         }
     }

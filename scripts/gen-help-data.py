@@ -17,6 +17,7 @@ Argument records are dicts with short keys, only non-default ones:
   ar  _DOCUMENT_AS_REQUIRED         g   group_name
   p   positional_arg                na  nargs
   sy  synopsis                      u   _UNDOCUMENTED
+  ch  documented choices (_AmplifyDocHandler)
   d   documentation (index into `docs`; absent: the model member's)
   m   input member name (the argument model is the operation's input member)
   s   argument model (index into `models`: {"top": name, "member": traits,
@@ -84,7 +85,7 @@ class Output:
             ref['shapes'] = resolver._shape_map
         return self.models(ref)
 
-    def arg_record(self, name, arg, operation_model):
+    def arg_record(self, name, arg, operation_model, doc_choices=None):
         rec = {'n': name}
         if arg.cli_name != '--' + name:
             rec['c'] = arg.cli_name
@@ -123,11 +124,15 @@ class Output:
             rec['sy'] = synopsis
         if getattr(arg, '_UNDOCUMENTED', False):
             rec['u'] = True
+        if doc_choices is not None:
+            choices = getattr(arg, 'choices', None) or doc_choices.get(arg.name)
+            if choices:
+                rec['ch'] = list(choices)
         return rec
 
-    def arg_records(self, arg_table, operation_model):
+    def arg_records(self, arg_table, operation_model, doc_choices=None):
         return [
-            self.arg_record(name, arg, operation_model)
+            self.arg_record(name, arg, operation_model, doc_choices)
             for name, arg in arg_table.items()
         ]
 
@@ -154,15 +159,31 @@ def main():
     def walk_basic(path, cmd):
         subcommands = cmd.subcommand_table
         help_command = cmd.create_help_command()
-        commands[' '.join(path)] = {
+        handler_mro = {c.__name__ for c in help_command.EventHandlerClass.__mro__}
+        doc_choices = (
+            getattr(cmd, 'DOC_CHOICES', {})
+            if '_AmplifyDocHandler' in handler_mro
+            else None
+        )
+        entry = {
             'name': help_command.name,
             'description': help_command.description,
             'synopsis': help_command.synopsis,
             'examples': help_command.examples,
             'commands': list(help_command.command_table),
             'undocumented': undocumented(help_command.command_table),
-            'args': custom.arg_records(help_command.arg_table, None),
+            'args': custom.arg_records(help_command.arg_table, None, doc_choices),
         }
+        if help_command.event_class != '.'.join(path):
+            entry['event_class'] = help_command.event_class
+        if '_SummaryDocHandler' in handler_mro:
+            aliases = sorted(getattr(cmd, 'subcommand_aliases', ()))
+            if aliases:
+                entry['subcommand_aliases'] = aliases
+            summaries = getattr(cmd, 'subcommand_summaries', {})
+            if summaries:
+                entry['subcommand_summaries'] = dict(summaries)
+        commands[' '.join(path)] = entry
         for name, sub in subcommands.items():
             if not isinstance(sub, BasicCommand):
                 raise TypeError(f'{path} {name}: {type(sub)}')

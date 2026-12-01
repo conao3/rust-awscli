@@ -454,25 +454,48 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// `PresignCommand._run_main` (`generate_presigned_url('get_object', ...)`).
+/// `PresignCommand._run_main` (`generate_presigned_url('get_object', ...)`
+/// or `'get_part'` when `--upload-id` and `--part-number` are given).
 pub(crate) fn presign(ctx: &Context, args: &Args) -> Result<ExitCode, S3Fail> {
     let model = super::client::s3_model().map_err(S3Fail::Other)?;
     let path = args.str("path").unwrap_or_default();
     let path = path.strip_prefix("s3://").unwrap_or(path);
     let (bucket, key) = find_bucket_key(path)?;
     let expires = args.int("expires_in").unwrap_or(3600);
-    let params = Value::Map(map(&[
-        ("Bucket", Value::str(bucket)),
-        ("Key", Value::str(key)),
-    ]));
-    let operation = model.operation("GetObject").expect("GetObject");
+    let upload_id = args.get("upload_id");
+    let part_number = args.get("part_number");
+    let (op_name, params) = match (upload_id, part_number) {
+        (None, None) => (
+            "GetObject",
+            Value::Map(map(&[
+                ("Bucket", Value::str(bucket)),
+                ("Key", Value::str(key)),
+            ])),
+        ),
+        (Some(u), Some(p)) => (
+            "GetPart",
+            Value::Map(map(&[
+                ("Bucket", Value::str(bucket)),
+                ("Key", Value::str(key)),
+                ("UploadId", u.clone()),
+                ("PartNumber", p.clone()),
+            ])),
+        ),
+        _ => {
+            return Err(Fail::ParamValidation(
+                "--upload-id and --part-number must be specified together.".into(),
+            )
+            .into());
+        }
+    };
+    let operation = model.operation(op_name).expect("presign operation");
     if let Some(input) = operation.input()
         && let Some(msg) = crate::cli::validate::validate(&params, &input)
     {
         return Err(Fail::ParamValidation(msg).into());
     }
     let mut builtins = s3_builtins(ctx, model).map_err(S3Fail::Other)?;
-    endpoint::customize_s3_builtins(&mut builtins, "GetObject", &params);
+    endpoint::customize_s3_builtins(&mut builtins, op_name, &params);
     let use_ssl = !ctx
         .globals
         .endpoint_url
@@ -544,6 +567,27 @@ mod tests {
         assert_eq!(
             url,
             "https://src.s3.us-east-1.amazonaws.com/a%20b%2Bc~%25.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIDEXAMPLE%2F20261103%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261103T170606Z&X-Amz-Expires=60&X-Amz-SignedHeaders=host&X-Amz-Signature=67a4a828f2b3eb799f134bee98aa56169ff47ede4a458252963b6d0c8ead4116"
+        );
+    }
+
+    #[test]
+    fn presigned_part_url_matches_botocore() {
+        let creds = Credentials {
+            access_key: "AKIDEXAMPLE".into(),
+            secret_key: "difftest-fake-secret-key".into(),
+            token: None,
+        };
+        let url = presign_url(
+            "https://src.s3.us-east-1.amazonaws.com/a.txt?part&uploadId=my-upload%2Fid%2B1&partNumber=1",
+            &creds,
+            "us-east-1",
+            "s3",
+            3600,
+            "20261201T145343Z",
+        );
+        assert_eq!(
+            url,
+            "https://src.s3.us-east-1.amazonaws.com/a.txt?part=&uploadId=my-upload%2Fid%2B1&partNumber=1&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIDEXAMPLE%2F20261201%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261201T145343Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=f66f0e96ef104b8fa8f4e9bbed4a9a2351f35265c9ebef0c8ca61ec88a22d89e"
         );
     }
 }

@@ -306,6 +306,9 @@ pub fn all() -> Vec<Scenario> {
         sc("rb-key", "s3 rb s3://b/k"),
         sc("website-extra", "s3 website s3://b x"),
         sc("presign-bad-expires", "s3 presign s3://b/k --expires-in abc"),
+        sc("presign-only-upload-id", "s3 presign s3://b/k --upload-id u1"),
+        sc("presign-only-part-number", "s3 presign s3://b/k --part-number 1"),
+        sc("presign-bad-part-number", "s3 presign s3://b/k --upload-id u1 --part-number abc"),
         sc("cp-abbrev", "s3 cp x.txt s3://dst/ --quie").file("x.txt", "x").bucket("dst"),
         sc("cp-ambiguous", "s3 cp x.txt s3://dst/ --content").file("x.txt", "x"),
         sc("cp-grants-bad", "s3 cp x.txt s3://dst/ --grants foo")
@@ -334,6 +337,16 @@ pub fn all() -> Vec<Scenario> {
         sc("presign-expires", "s3 presign s3://src/sub/c.html --expires-in 60").with(objects),
         sc("presign-default-endpoint", "s3 presign s3://src/a b.txt").no_endpoint(),
         sc("presign-region", "s3 presign s3://src/k --region eu-west-1").no_endpoint(),
+        sc(
+            "presign-part",
+            "s3 presign s3://src/a.txt --upload-id my-upload/id+1 --part-number 1",
+        )
+        .with(objects),
+        sc(
+            "presign-part-default-endpoint",
+            "s3 presign s3://src/a b.txt --upload-id u1 --part-number 2 --expires-in 60",
+        )
+        .no_endpoint(),
         // upload
         sc("cp-upload", "s3 cp x.txt s3://dst/").file("x.txt", "hello\n").bucket("dst"),
         sc("cp-upload-key", "s3 cp x.txt s3://dst/renamed.txt")

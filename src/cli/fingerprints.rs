@@ -42,7 +42,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "acm-pca",
-        "8eac4396f74479df40860afc1180840f4596c801bcef7173a7c978ed8c2c546f",
+        "c1234411effb54d426cd792c020054ffee5d1b273e6b38abdb6753de7937b384",
     ),
     (
         "agent-discovery",
@@ -54,7 +54,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "agent-registry-control",
-        "efa52cb6645790a81a6f6d2056173fc640deaf782d6ed06c80dc22a905cfaab2",
+        "6b370c69fa057c6b586bb69b1c19c1ef3c0bcf6a1f6c86714e2162fa7717345b",
     ),
     (
         "aiops",
@@ -165,8 +165,12 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
         "b4d0861184b10381fc9217187af13e6249f125044bc71af12c56b86be6e6b8f5",
     ),
     (
+        "assurance",
+        "f7e7360783e02287990d413098fcb2b9696215c0a8a6fff95abca6c87db9fab9",
+    ),
+    (
         "athena",
-        "f83876f5491cb7d5878a532239a76cfdf3b4b5db521e0224c7c18352fce17dee",
+        "4d710f0b93a2a6d5ffe3d61b1efeccab4ea55f56833cf1e9ea8b2a41e0c9e401",
     ),
     (
         "auditmanager",
@@ -238,7 +242,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "bedrock-agentcore-control",
-        "213b1b8c4585f056088002f59d8fbce862004b69065811fe1a4ef2cc83b816d1",
+        "b8eff4f53b126b697c1bb95869c7f99e9719fbce017e4a6f26eb182bbd0ac6af",
     ),
     (
         "bedrock-data-automation",
@@ -266,7 +270,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "budgets",
-        "480f7b59f9dc98137c5d7684ece51645ca1af66a70e74b3d49c07e0d9acada66",
+        "3add02a8ed12f12fc321bbacca0765a2be73ff83b6a203759869cde282f5d0b3",
     ),
     (
         "ce",
@@ -473,8 +477,12 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
         "74d680f235c136c76e3b1909edc4aca56e56db7c8fe4c20e0cb271fa2f3829b9",
     ),
     (
+        "context",
+        "497dc38809261c24166b5aa17f60d35fe5ce2ed1620d48c0451df014eeeef839",
+    ),
+    (
         "continuum",
-        "846d4c829310e1b7ec547fdec2bca0266b3c73fce58851be679a785d27c11af3",
+        "2ab948bd26693b7c6601a51d65097f5fdc65e801e8fd6350132b0876c911359b",
     ),
     (
         "controlcatalog",
@@ -626,7 +634,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "eks",
-        "a1d091650ef7d89cab684ffd80a3698e6b22f4d752352e2da40b557b6a3c9773",
+        "34c3b2dfd5b55232fd3f8d65dd22f9d201a471c343b744a18d0f48b7b8d46b3c",
     ),
     (
         "eks-auth",
@@ -782,7 +790,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "iam",
-        "e22ae28dc33e1653ec43b83fb83ce298bb9bed86f312dd3266e622f20b9ffed6",
+        "9c673c42d3935e0beb29ea4cb6ac01fce87da23c7060e2c977e92da7a0c74389",
     ),
     (
         "iam-toolbox",
@@ -1378,7 +1386,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "redshift-serverless",
-        "e99f126f5c56066984f45389234396453e5a7513b22652e4249b2d7c9ddd05bf",
+        "704b3ac75ac3f2ce4ee79841cbf652084970ddd93d118977b5b03c2dbdb6f75f",
     ),
     (
         "rekognition",
@@ -1666,7 +1674,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "sts",
-        "e638fe71f78e0bf1ae67edfa015c3955adb3d07d715a4177b7faa569da14a5e3",
+        "756b29d61a76c7df98960ba0852bc56fa2b98dc33cfc7fb5b01a33a0fe638ec7",
     ),
     (
         "supplychain",

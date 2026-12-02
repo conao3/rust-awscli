@@ -342,6 +342,7 @@ pub(crate) static MAIN_COMMANDS: &[(&str, Option<&str>)] = &[
     ("arc-region-switch", Some("arc-region-switch")),
     ("arc-zonal-shift", Some("arc-zonal-shift")),
     ("artifact", Some("artifact")),
+    ("assurance", Some("assurance")),
     ("athena", Some("athena")),
     ("auditmanager", Some("auditmanager")),
     ("autoscaling", Some("autoscaling")),
@@ -431,6 +432,7 @@ pub(crate) static MAIN_COMMANDS: &[(&str, Option<&str>)] = &[
     ("connecthealth", Some("connecthealth")),
     ("connectparticipant", Some("connectparticipant")),
     ("connectscheduling", Some("connectscheduling")),
+    ("context", Some("context")),
     ("continuum", Some("continuum")),
     ("controlcatalog", Some("controlcatalog")),
     ("controltower", Some("controltower")),
@@ -845,6 +847,7 @@ pub(crate) static SERVICE_TABLE_DIFFS: &[(&str, &[&str], &[(&str, &str)], &[&str
             "sign-out",
         ],
     ),
+    ("assurance", &["chat"], &[], &[]),
     (
         "bedrock-agent-runtime",
         &[
@@ -904,6 +907,7 @@ pub(crate) static SERVICE_TABLE_DIFFS: &[(&str, &[&str], &[(&str, &str)], &[&str
         &[],
         &[],
     ),
+    ("context", &["agentic-retrieve-stream"], &[], &[]),
     (
         "datapipeline",
         &[],

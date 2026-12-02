@@ -460,6 +460,13 @@ static ARGUMENT_RENAMES: &[(&str, &str)] = &[
         "rtbfabric.get-available-module-version.version",
         "module-version",
     ),
+    ("context.execute-sql.query", "sql-query"),
+    ("context.search-agent-context.query", "search-query"),
+    ("context.get-ontology.version", "ontology-version"),
+    (
+        "context.get-curation-policy.version",
+        "curation-policy-version",
+    ),
 ];
 
 /// `HIDDEN_ALIASES` (`awscli/customizations/argrename.py`).

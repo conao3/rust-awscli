@@ -105,12 +105,21 @@ fn history_groups(stdout: &[u8]) -> Vec<u8> {
     let mut groups: BTreeMap<String, String> = BTreeMap::new();
     let mut current: Option<String> = None;
     for block in text.split_inclusive("\n\n") {
-        if let Some(m) = id.captures(block) {
+        let heading = block.trim_start_matches('\n');
+        if let Some(m) = id.captures(heading) {
+            let leading_newlines = &block[..block.len() - heading.len()];
+            match &current {
+                Some(n) => groups
+                    .entry(n.clone())
+                    .or_default()
+                    .push_str(leading_newlines),
+                None => before.push_str(leading_newlines),
+            }
             let n = m[1].to_string();
             groups
                 .entry(n.clone())
                 .or_default()
-                .push_str(&block[m[0].len()..]);
+                .push_str(&heading[m[0].len()..]);
             current = Some(n);
             continue;
         }
@@ -126,6 +135,37 @@ fn history_groups(stdout: &[u8]) -> Vec<u8> {
     let mut sorted: Vec<String> = groups.into_values().collect();
     sorted.sort();
     format!("{before}{}{after}", sorted.concat()).into_bytes()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::history_groups;
+
+    #[test]
+    fn history_groups_reorders_interleaved_requests_after_xml() {
+        let sequential = concat!(
+            "AWS CLI command entered\n\n",
+            "[0] API call made\n\n",
+            "[0] HTTP response received\nwith body: <xml />\n\n\n",
+            "[0] HTTP response parsed\n\n",
+            "[1] API call made\n\n",
+            "[1] HTTP response parsed\n\n",
+            "AWS CLI command exited\n",
+        );
+        let interleaved = concat!(
+            "AWS CLI command entered\n\n",
+            "[1] API call made\n\n",
+            "[0] API call made\n\n",
+            "[0] HTTP response received\nwith body: <xml />\n\n\n",
+            "[1] HTTP response parsed\n\n",
+            "[0] HTTP response parsed\n\n",
+            "AWS CLI command exited\n",
+        );
+        assert_eq!(
+            history_groups(sequential.as_bytes()),
+            history_groups(interleaved.as_bytes())
+        );
+    }
 }
 
 /// The `md/command#` part of the user agent of `request`, as a header the

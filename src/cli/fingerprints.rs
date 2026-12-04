@@ -1186,7 +1186,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "networkmanager",
-        "52434180f8692ae831e97ea323ba3db0f31a40f3767a2c6d1cbe3ed99663f1f3",
+        "3a52c8c6bc848998ef82c4e3e87219296debab827a7720a5803cdcb177e9faea",
     ),
     (
         "networkmonitor",
@@ -1370,7 +1370,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "rds",
-        "b8115fbf65f39f0afa7c8ea86ac0350d5e5defbd0b28914ac33716bf51fabb2c",
+        "aff9f39d2d249f91a6dc0c212f05643f517b913a3b145d4b75055cf592903e03",
     ),
     (
         "rds-data",

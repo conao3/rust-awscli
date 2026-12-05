@@ -130,6 +130,17 @@ fn streaming_output_member(operation: &Operation<'_>) -> Option<String> {
         .map(|_| payload.to_string())
 }
 
+/// `Endpoint.create_request` in botocore's `endpoint.py`.
+fn streams_output(operation: &Operation<'_>) -> bool {
+    streaming_output_member(operation).is_some()
+        || operation.output().is_some_and(|output| {
+            output
+                .members()
+                .iter()
+                .any(|(_, member)| member.is_event_stream())
+        })
+}
+
 /// `repr()` of a `StreamingBody`, as `PayloadSerializer` writes it.
 const STREAMING_BODY_REPR: &str = "<botocore.response.StreamingBody object at 0x7f0000000000>";
 
@@ -661,6 +672,7 @@ impl Session {
         region: Option<&Option<String>>,
         redirect: &(dyn Fn(&HttpResponse) -> Result<Option<Endpoint>, SessionError> + Sync),
     ) -> Result<SendOutcome, SessionError> {
+        let stream_output = streams_output(operation);
         let mut settings = self.client_settings()?;
         if let Some(region) = region {
             settings.region = region.clone();
@@ -830,7 +842,13 @@ impl Session {
                     &req.url,
                 )?;
                 let result = http
-                    .send(&req.method, &req.url, &req.headers, &req.body)
+                    .send_with_stream_output(
+                        &req.method,
+                        &req.url,
+                        &req.headers,
+                        &req.body,
+                        stream_output,
+                    )
                     .await;
                 let received = Utc::now();
                 let (response, exception) = match result {

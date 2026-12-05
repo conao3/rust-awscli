@@ -467,6 +467,18 @@ static ARGUMENT_RENAMES: &[(&str, &str)] = &[
         "context.get-curation-policy.version",
         "curation-policy-version",
     ),
+    (
+        "customer-profiles.create-domain-replica-definition.region",
+        "replica-region",
+    ),
+    (
+        "customer-profiles.get-domain-replica-definition.region",
+        "replica-region",
+    ),
+    (
+        "customer-profiles.update-domain-replica-definition.region",
+        "replica-region",
+    ),
 ];
 
 /// `HIDDEN_ALIASES` (`awscli/customizations/argrename.py`).

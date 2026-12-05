@@ -51,6 +51,11 @@ async fn serve(responses: Vec<&'static [u8]>) -> (u16, Arc<Mutex<Vec<String>>>) 
                 if s.write_all(r).await.is_err() {
                     break;
                 }
+                if r.windows(b"\r\nConnection: close\r\n".len())
+                    .any(|line| line == b"\r\nConnection: close\r\n")
+                {
+                    break;
+                }
             }
         }
     });
@@ -99,6 +104,35 @@ fn header_lines(raw: &str) -> Vec<String> {
 
 const ERR500: &[u8] = b"HTTP/1.1 500 Internal Server Error\r\nDate: Tue, 03 Nov 2026 00:00:00 GMT\r\n\
 Content-Type: text/xml\r\nContent-Length: 97\r\n\r\n<ErrorResponse><Error><Code>InternalFailure</Code><Message>boom</Message></Error></ErrorResponse>";
+
+#[tokio::test]
+async fn retries_incomplete_non_streaming_response() {
+    let home = tempfile::tempdir().unwrap();
+    let (port, log) = serve(vec![
+        b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 4\r\n\r\na",
+        b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody",
+    ])
+    .await;
+    let session = Session::with_env(
+        &GlobalArgs::default(),
+        env(home.path(), &[("AWS_MAX_ATTEMPTS", "2")]),
+    )
+    .unwrap();
+    let model = ServiceModel::load("sts").unwrap();
+    let op = model.operation("GetCallerIdentity").unwrap();
+    let endpoint = Endpoint {
+        url: format!("http://127.0.0.1:{port}"),
+        properties: Default::default(),
+        headers: Default::default(),
+    };
+    let out = session
+        .send_with(&model, &op, &endpoint, &sts_request(), &|_| None)
+        .await
+        .unwrap();
+    assert_eq!(out.attempts, 2);
+    assert_eq!(out.response.body, b"body");
+    assert_eq!(log.lock().unwrap().len(), 2);
+}
 
 #[tokio::test]
 async fn retries_headers_and_wire_order() {

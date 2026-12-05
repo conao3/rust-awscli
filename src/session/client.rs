@@ -326,6 +326,7 @@ impl<'a> ApiClient<'a> {
         let state = RetryState::new(self.retry_mode());
         let options = ParseOptions::default();
         let invocation_id = uuid::Uuid::new_v4().to_string();
+        let stream_output = super::streams_output(&op);
         let (mut attempt, mut ttl, mut quota_capacity) = (1u32, None::<String>, None);
         let (response, max_attempts_reached) = loop {
             let mut req = SignableRequest {
@@ -358,7 +359,13 @@ impl<'a> ApiClient<'a> {
                 super::record_request(&op, &req);
             }
             let result = http
-                .send(&req.method, &req.url, &req.headers, &req.body)
+                .send_with_stream_output(
+                    &req.method,
+                    &req.url,
+                    &req.headers,
+                    &req.body,
+                    stream_output,
+                )
                 .await;
             let received = Utc::now();
             let (response, exception) = match result {

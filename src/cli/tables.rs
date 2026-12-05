@@ -643,6 +643,7 @@ pub(crate) static MAIN_COMMANDS: &[(&str, Option<&str>)] = &[
     ("osis", Some("osis")),
     ("outposts", Some("outposts")),
     ("partnercentral-account", Some("partnercentral-account")),
+    ("partnercentral-analytics", Some("partnercentral-analytics")),
     ("partnercentral-benefits", Some("partnercentral-benefits")),
     ("partnercentral-channel", Some("partnercentral-channel")),
     ("partnercentral-marketing", Some("partnercentral-marketing")),

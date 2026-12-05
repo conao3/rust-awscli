@@ -336,6 +336,18 @@ impl HttpClient {
         headers: &[(String, String)],
         body: &[u8],
     ) -> Result<HttpResponse, SessionError> {
+        self.send_with_stream_output(method, url, headers, body, false)
+            .await
+    }
+
+    pub(super) async fn send_with_stream_output(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &[(String, String)],
+        body: &[u8],
+        stream_output: bool,
+    ) -> Result<HttpResponse, SessionError> {
         let parts = UrlParts::parse(url).ok_or_else(|| {
             SessionError::new(ErrorKind::General, format!("Invalid endpoint: {url}"))
         })?;
@@ -359,6 +371,7 @@ impl HttpClient {
                     proxy.as_ref(),
                     headers,
                     body,
+                    stream_output,
                 )
                 .await
             {
@@ -396,6 +409,7 @@ impl HttpClient {
                 proxy.as_ref(),
                 headers,
                 body,
+                stream_output,
             )
             .await
         {
@@ -557,6 +571,7 @@ impl HttpClient {
         proxy: Option<&Proxy>,
         headers: &[(String, String)],
         body: &[u8],
+        stream_output: bool,
     ) -> Result<HttpResponse, SendError> {
         let forward = proxy.is_some()
             && (parts.scheme == "http" || self.config.proxy_use_forwarding_for_https);
@@ -677,8 +692,11 @@ impl HttpClient {
                         .await
                         .map_err(body_err)?;
                     if n == 0 {
-                        // `enforce_content_length=False`: a short body is
-                        // returned as is.
+                        // botocore's URLLib3Session.send enforces the length
+                        // for non-streaming responses, so a short read is retried.
+                        if !stream_output {
+                            return Err(closed());
+                        }
                         resp_body.truncate(filled);
                         keep_alive = false;
                         break;

@@ -510,7 +510,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "customer-profiles",
-        "f06973292af96048ac1c0cb21b7d83559d2b52ede322469de7a0efdd032e0be4",
+        "560b8be77b009255a6f961c7a29bc6aa0f1f3ecd0aa555a0c1c3f9c9a2fe2d83",
     ),
     (
         "databrew",
@@ -830,7 +830,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "invoicing",
-        "c3bb8076b1d7c7954cd0166402c361f45c48dcf48758eb1cc1121ff201a24102",
+        "1a71ae055b1e382fa5426c4fb9dd45da438b383bfc114c50503e6fae036a8cac",
     ),
     (
         "iot",
@@ -1062,7 +1062,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "marketplace-reporting",
-        "ae06e741afe98fe692b843b856d036b1378a01ad635b73547c9b9bea5f9cacf3",
+        "ae4b42b6fbb727c8ba484290333d2e1179bc68ea3c149d7a155884e4ce336029",
     ),
     (
         "marketplacecommerceanalytics",
@@ -1247,6 +1247,10 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     (
         "partnercentral-account",
         "158ffd7aa272fea5f26d170429cdb21eb2048ea0fec0f387b3cc626ff42dad11",
+    ),
+    (
+        "partnercentral-analytics",
+        "c9de2e7dd8e69b72d50354e550c4d946e24a95c199d4a8214fc4de40ca385d76",
     ),
     (
         "partnercentral-benefits",
@@ -1774,7 +1778,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "wickr",
-        "7b8722709a002f7aa54bd866c14c3238d8d83e07c9c11f6a397be2873873f3e1",
+        "b877481c631e700d4a1444b2dc5557fc85e8075dc3e08e8cda07eddeb818600b",
     ),
     (
         "wisdom",

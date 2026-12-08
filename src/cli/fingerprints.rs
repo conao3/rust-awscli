@@ -1234,7 +1234,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "organizations",
-        "e35ad315bef5bb6df336517b108d5d1739d82a6b486e70cc6295f9c0a700ee2c",
+        "ed25866c8f323e01764e688d740ec753a0a6e4de6a2029709899bbb17b8a5b4d",
     ),
     (
         "osis",
@@ -1246,7 +1246,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "partnercentral-account",
-        "158ffd7aa272fea5f26d170429cdb21eb2048ea0fec0f387b3cc626ff42dad11",
+        "5ef3a2b605a9ada1c33e078ed10da61f04c0d7496472ee93e2109640a60dff7d",
     ),
     (
         "partnercentral-analytics",
@@ -1486,7 +1486,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "sagemaker",
-        "aa938d617693584104e96c28466ed835407f4e37cacd16cca14bd766d8b77dfc",
+        "b4dba4a01ed8bb870cd29548dc1f1bc2b713269000d952412257ba758da4fa5f",
     ),
     (
         "sagemaker-a2i-runtime",
@@ -1674,11 +1674,11 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "storagegateway",
-        "c1a563b8717658a3813d92a69ece5483e5c609be3e3263373f47b1cc89bcdf75",
+        "517773f630d80cf39a9fe9e11d0e52c68900cd6913428fe97f69b4f8c3928029",
     ),
     (
         "sts",
-        "756b29d61a76c7df98960ba0852bc56fa2b98dc33cfc7fb5b01a33a0fe638ec7",
+        "23e461e6ac0aeaef070248571d0a19db79de723054e88f2d11d0b18d8043d3f6",
     ),
     (
         "supplychain",
@@ -1798,7 +1798,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "workspaces",
-        "4c0cbf2a60e13814fba5d257424d64929701696305ae2f255dd5c983c482e593",
+        "947693eb5b96e45ffaa9b34824857dcd21dce33b2f73aac059203bdd03dc813c",
     ),
     (
         "workspaces-instances",

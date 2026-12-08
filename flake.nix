@@ -23,15 +23,15 @@
           awscliReferenceSrc = pkgs.fetchFromGitHub {
             owner = "aws";
             repo = "aws-cli";
-            rev = "2.43.3";
-            hash = "sha256-FIPn7x8ELWg4WnzfUrcldev1D6Syoq3O43irfGKAKRQ=";
+            rev = "2.43.4";
+            hash = "sha256-JXXr2+r6ylHXef1V8FWU9QQ706+2VEtT1vGv+WA9S90=";
           };
           awscliReference = pkgs.stdenv.mkDerivation rec {
             pname = "awscli-reference";
-            version = "2.43.3";
+            version = "2.43.4";
             src = pkgs.fetchurl {
               url = "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-${version}.zip";
-              hash = "sha256-kwij0nql80mF7Vn/eb/Sm1N41Afu6dUH+G6PjaWheRk=";
+              hash = "sha256-plSFDSNPy47Srs1qZZ4DBGVekfOmonZ/33FKJAb/0NA=";
             };
             nativeBuildInputs = [ pkgs.unzip ];
             unpackPhase = "unzip -q $src";

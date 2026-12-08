@@ -117,7 +117,7 @@ impl rustls::client::danger::ServerCertVerifier for NoVerify {
 }
 
 fn tls_config(verify: &Verify) -> Result<rustls::ClientConfig, SessionError> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let builder = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(|e| SessionError::new(ErrorKind::General, e.to_string()))?;

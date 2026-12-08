@@ -247,7 +247,7 @@ fn gai_text(e: &std::io::Error) -> String {
 /// directory of files), or the default trust store. `Err` is `str(e)` of
 /// the `OSError` the load raised.
 fn tls_config(ca_bundle: Option<&str>) -> Result<Arc<rustls::ClientConfig>, (String, String)> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let mut roots = rustls::RootCertStore::empty();
     match ca_bundle {
         Some(path) => {

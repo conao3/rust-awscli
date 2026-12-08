@@ -775,6 +775,7 @@ pub(crate) static MAIN_COMMANDS: &[(&str, Option<&str>)] = &[
     ("sso", Some("sso")),
     ("sso-admin", Some("sso-admin")),
     ("sso-oidc", Some("sso-oidc")),
+    ("startups", Some("startups")),
     ("stepfunctions", Some("stepfunctions")),
     ("storagegateway", Some("storagegateway")),
     ("sts", Some("sts")),

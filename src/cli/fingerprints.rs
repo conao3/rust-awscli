@@ -830,7 +830,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "invoicing",
-        "1a71ae055b1e382fa5426c4fb9dd45da438b383bfc114c50503e6fae036a8cac",
+        "92f31d79460e38b4c9c1144b7f3163b67465a69fa765d79d408cf305a826b019",
     ),
     (
         "iot",
@@ -1406,7 +1406,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "resiliencehubv2",
-        "7a849470e7bd8b81fdd1cc706a8dc087b298236ad9736fa637c8210430a373b7",
+        "b51f1e5fdb9e5ec656c6b4fcc995d04146beedc7a3a498fe20da7d21f5f476e5",
     ),
     (
         "resource-explorer-2",
@@ -1667,6 +1667,10 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     (
         "sso-oidc",
         "fcf161a3efa596bd56e3dccd1c4b1103256f0dd27f1d95d51300dddd97e78777",
+    ),
+    (
+        "startups",
+        "59869a2479ff3e529a5d06874ca9d73aa5ad8b79e81f4fdd5c953d8e950e4405",
     ),
     (
         "stepfunctions",

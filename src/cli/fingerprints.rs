@@ -330,7 +330,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "cloudformation",
-        "907feaad9bf0def75e2690a4c4480f50934cca40179ab19ee581870b74e4333c",
+        "1ca38334bd1bbcfbad7f219c3e1dbc855939f7633f6109a7b6c70c9b0329e186",
     ),
     (
         "cloudfront",
@@ -530,7 +530,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "datazone",
-        "9ae0ccd3cd9404dbdc022654fc3175513ac53bafd4dba065f49e966a2a0aa4f3",
+        "211c4e19d49f10cc6a91f0ed061f019ad98f70da71905c00b7158215bc92185d",
     ),
     (
         "dax",
@@ -610,7 +610,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "ec2",
-        "ee0c13d25a8a4dda0a213675d46930b1e3eb3926d415ea84ab240ea50d5816fa",
+        "52adaa4830be928ba12b58954ce185452512bf48059cf635b9cd131f25463c1c",
     ),
     (
         "ec2-instance-connect",
@@ -862,7 +862,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "iotsitewise",
-        "5f55b43416d6bb14f0559ad9997539b43516309d5df818e11cbafcfa79f03a38",
+        "523d21762a95b15f539406429a28b2df9cd6904144e60652d6da2b675d3f09ed",
     ),
     (
         "iotthingsgraph",
@@ -954,7 +954,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "lambda",
-        "628666ac19c4e6e086fda39a2f54b587e8b2ab7f178d349016950106042627b8",
+        "3ac5182b468d2162278a3fea8abf07dfee3e00ae8b8f1e5725bb8c2b055348d5",
     ),
     (
         "lambda-core",
@@ -1030,7 +1030,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "mailmanager",
-        "b71d0a705329c451a4701feb86b71777674c0453d7d786e3fb84fc0fbb70df79",
+        "e37a554dacd35a000eb13ed4a85affaf64a21b069ab31cd2af1a1162a1738e57",
     ),
     (
         "managedblockchain",
@@ -1102,7 +1102,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "mediatailor",
-        "67c1ae1cf034ac007d9a3ced2cae0afb2ba10e01cf323feb970eca7dfa3c32b1",
+        "16f7bc6dfb31fc094db6af7d6b5a3b369a31faeb630f706c50cb4ade0232283c",
     ),
     (
         "medical-imaging",
@@ -1590,7 +1590,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "sesv2",
-        "2e22dccd2a9ed5e5ae65e6d5147806826f7b180e70543cef026cb4d35457469b",
+        "a697ed5f8fe7cda7ce1c291b9dc799ddc2f1bd723a9b988901f63a7480e4caec",
     ),
     (
         "shield",

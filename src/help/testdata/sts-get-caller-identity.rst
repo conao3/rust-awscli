@@ -1,5 +1,5 @@
 .. meta::
-   :description: Use the AWS CLI 2.43.5 to run the sts get-caller-identity command.
+   :description: Use the AWS CLI 2.43.6 to run the sts get-caller-identity command.
 
 
 

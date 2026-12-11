@@ -1,4 +1,3 @@
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    std::process::exit(awsr::driver::run(args));
+    std::process::exit(awsr::driver::run_os(std::env::args_os().skip(1)));
 }

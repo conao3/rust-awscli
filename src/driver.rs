@@ -2,6 +2,7 @@
 //! `CLIDriver.main`, `ServiceOperation.__call__`, `CLIOperationCaller`;
 //! `botocore/client.py` `_make_api_call`).
 
+use std::ffi::OsString;
 use std::io::{IsTerminal, Write};
 use std::process::{Command as Process, Stdio};
 
@@ -25,6 +26,47 @@ use crate::session::Session;
 use crate::session::error::SessionError;
 use crate::value::Value;
 use crate::waiter;
+
+/// Decode raw OS command-line arguments into UTF-8 strings, returning a
+/// general CLI error (exit code 255) if any argument is not valid UTF-8.
+pub fn decode_os_args<I>(args: I) -> std::result::Result<Vec<String>, CliError>
+where
+    I: IntoIterator<Item = OsString>,
+{
+    let mut decoded = Vec::new();
+    for arg in args {
+        match arg.into_string() {
+            Ok(s) => decoded.push(s),
+            Err(invalid) => {
+                return Err(CliError::new(
+                    ExitCode::General,
+                    render_general_error(&format!(
+                        "Invalid UTF-8 in command-line argument: {:?}",
+                        invalid.to_string_lossy()
+                    )),
+                ));
+            }
+        }
+    }
+    Ok(decoded)
+}
+
+/// Run the CLI with raw OS arguments (without the program name) and return
+/// the exit code.
+pub fn run_os<I>(args: I) -> i32
+where
+    I: IntoIterator<Item = OsString>,
+{
+    match decode_os_args(args) {
+        Ok(args) => run(args),
+        Err(e) => {
+            let mut stderr = std::io::stderr().lock();
+            let _ = stderr.write_all(e.message.as_bytes());
+            let _ = stderr.flush();
+            e.code as i32
+        }
+    }
+}
 
 /// Run the CLI with `args` (without the program name) and return the exit
 /// code.
@@ -1220,5 +1262,40 @@ fn default_region(model: &ServiceModel, has_endpoint_url: bool) -> Result<Option
             "You must specify a region.",
         )
         .into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decode_os_args_valid_utf8() {
+        let args = vec![
+            OsString::from("s3"),
+            OsString::from("ls"),
+            OsString::from("s3://bucket/key"),
+        ];
+        let decoded = decode_os_args(args).expect("valid UTF-8 args");
+        assert_eq!(decoded, vec!["s3", "ls", "s3://bucket/key"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn decode_os_args_rejects_invalid_utf8() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let args = vec![
+            OsString::from("s3"),
+            OsString::from("ls"),
+            OsString::from_vec(vec![0xff]),
+        ];
+        let err = decode_os_args(args).expect_err("non-UTF-8 arg should error");
+        assert_eq!(err.code, ExitCode::General);
+        assert!(
+            err.message.contains("awsr: [ERROR]:"),
+            "unexpected error message: {}",
+            err.message
+        );
     }
 }

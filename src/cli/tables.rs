@@ -117,6 +117,8 @@ pub(crate) static XFORM_CACHE: &[(&str, char, &str)] = &[
         '-',
         "delete-whatsapp-message-template",
     ),
+    ("DeleteWhatsAppUsername", '_', "delete_whatsapp_username"),
+    ("DeleteWhatsAppUsername", '-', "delete-whatsapp-username"),
     ("DeprecateWhatsAppFlow", '_', "deprecate_whatsapp_flow"),
     ("DeprecateWhatsAppFlow", '-', "deprecate-whatsapp-flow"),
     (
@@ -220,6 +222,16 @@ pub(crate) static XFORM_CACHE: &[(&str, char, &str)] = &[
         "list-whatsapp-template-library",
     ),
     (
+        "ListWhatsAppUsernameSuggestions",
+        '_',
+        "list_whatsapp_username_suggestions",
+    ),
+    (
+        "ListWhatsAppUsernameSuggestions",
+        '-',
+        "list-whatsapp-username-suggestions",
+    ),
+    (
         "PostWhatsAppMessageMedia",
         '_',
         "post_whatsapp_message_media",
@@ -299,6 +311,8 @@ pub(crate) static XFORM_CACHE: &[(&str, char, &str)] = &[
         '-',
         "update-whatsapp-message-template",
     ),
+    ("UpdateWhatsAppUsername", '_', "update_whatsapp_username"),
+    ("UpdateWhatsAppUsername", '-', "update-whatsapp-username"),
 ];
 
 /// The main command table (`CLIDriver._get_command_table`): the CLI

@@ -594,7 +594,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "dsql",
-        "0d47eba5bcb610c46c482a8b1f481597a4aa524824e25b4911a83162b316dc48",
+        "e7863c8c240d64d2b443de375fc3ddda18b2d0f7dc5c4d640e7c3ff0113285ff",
     ),
     (
         "dynamodb",
@@ -610,7 +610,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "ec2",
-        "52adaa4830be928ba12b58954ce185452512bf48059cf635b9cd131f25463c1c",
+        "2717a21fb5ad65b2b01bc00b24182ec767414fad2e3d99d046dc9f0ec2a6537f",
     ),
     (
         "ec2-instance-connect",
@@ -658,7 +658,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "elbv2",
-        "feb4d0f3b2b4c3007d8e041f490776b3401b18ca1c818912d6a4e606112b46e4",
+        "520b9aab42d20c555b5bb417181e1b6c8ffd6a5c7996186bcb733a7583ac6de5",
     ),
     (
         "elementalinference",
@@ -678,7 +678,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "endusermessaging",
-        "1b6e389136c01a9e60ef00e3ac2de3b386e8798c9d060a8f92051a7aff7fb71c",
+        "43ff9c96dd2ed53e76b21d45e7a9056c2e9d15a12f59783a0a777631cdb262ba",
     ),
     (
         "entityresolution",
@@ -822,7 +822,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "interconnect",
-        "ac9b3251fc2a66ae6eebb4d82b38c6dc285ebea7468580c06d6104297d15da1a",
+        "f929ff44a790bddf7cdad26554fb001b3ca21bc0d93dc318638824f8b9bf5b60",
     ),
     (
         "internetmonitor",
@@ -1042,7 +1042,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "marketplace-agreement",
-        "8033cb8624cc637956226654d3056ff41b8897db8b6bfce9b06d2b9f0bc581b0",
+        "a1ed6103ca7e52909d12328b90b6896538d47453245a9ae1eafa0a33108e027d",
     ),
     (
         "marketplace-catalog",
@@ -1222,7 +1222,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "opensearch",
-        "f88f3d9e4e6e0a3fa4900b608cda71bc6e425c86d1e33aedd5e15e0c4d66715d",
+        "5e94e6ba9a592e529da66055d2c8f2d808c815624115c0399c22878eb6ab78b4",
     ),
     (
         "opensearchmemory",
@@ -1286,7 +1286,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "pca-connector-ad",
-        "3c8a7615c3690582f63c71cb21b9e3f84e632a07043cf2e8ebceb99341d887b0",
+        "741e11910ee74b4f2360883bec7ce7c08a9dcac831d0dde063638a48c8e21749",
     ),
     (
         "pca-connector-scep",
@@ -1482,7 +1482,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "s3vectors",
-        "d4ad3bc51eb7e268d4cc47e2d6a2c1f85389301806565f8732fb072dee44f8cf",
+        "ffea1797ddc3a69fc352eb4f0d7855edb1aaa3ad01e492192d70218297824f2f",
     ),
     (
         "sagemaker",
@@ -1626,7 +1626,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "socialmessaging",
-        "0cce2f7dad1c3fdbef78b2cfd3cecf992edad16679e0de5bacc7536c43613262",
+        "e4830618c7618fbe25dbac2fde17a94b9c6ca755d6dc91fa7437b13368bba740",
     ),
     (
         "sqs",

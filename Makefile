@@ -1,8 +1,8 @@
 .PHONY: check
 check:
 	nix fmt -- --ci
-	cargo clippy --all-targets -- -D warnings
-	cargo test
+	cargo clippy -p awsr -p awsr-difftest -p awsr-helpgen --all-targets -- -D warnings
+	cargo test -p awsr -p awsr-difftest -p awsr-helpgen
 
 .PHONY: fmt
 fmt:

@@ -34,7 +34,7 @@ $ ./awsr sts get-caller-identity
 ```
 
 <p align="center">
-  <img src="docs/assets/performance.svg" alt="Median wall time of awsr and aws 2.41.2 for five commands" width="100%">
+  <img src="docs/assets/performance.svg" alt="Median wall time of awsr and aws 2.42.4 for five commands" width="100%">
 </p>
 
 The same command against the local stub endpoint of [`bench/`](bench/):
@@ -141,7 +141,7 @@ To measure on your machine, give `bench/run.sh` the two executables. It needs `p
 
 ```console
 $ bench/run.sh ./awsr "$(command -v aws)" result.json
-$ python3 bench/chart.py result.json 2.41.2 "<CPU>" performance.svg
+$ python3 bench/chart.py result.json 2.42.4 "<CPU>" performance.svg
 ```
 
 `awsr` embeds the service models and the help inputs uncompressed, in a form it reads in place. A command touches only the parts it uses and parses no JSON at start. With the formatted help pages (36 MB compressed), the binary of the flake package weighs 150 MiB.

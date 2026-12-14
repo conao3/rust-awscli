@@ -2791,9 +2791,9 @@ fn check_attribution(indented: &StringList, start: usize) -> (Option<usize>, usi
     let mut indent: Option<usize> = None;
     let mut i = start + 1;
     let mut broke = false;
-    for j in start + 1..indented.len() {
+    for (j, line) in indented.data.iter().enumerate().skip(start + 1) {
         i = j;
-        let line = rstrip(&indented.data[j]);
+        let line = rstrip(line);
         if line.is_empty() {
             broke = true;
             break;

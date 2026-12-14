@@ -79,8 +79,8 @@ impl StringList {
     /// `StringList.trim_left`.
     pub(super) fn trim_left(&mut self, length: usize, start: usize, end: usize) {
         let end = end.min(self.data.len());
-        for i in start.min(end)..end {
-            self.data[i] = slice_from(&self.data[i], length).to_string();
+        for line in &mut self.data[start.min(end)..end] {
+            *line = slice_from(line, length).to_string();
         }
     }
 

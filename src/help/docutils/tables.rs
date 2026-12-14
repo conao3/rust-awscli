@@ -44,10 +44,9 @@ struct Grid {
 fn find_head_body_sep(block: &mut StringList, pat: &Regex) -> Result<Option<usize>, TableError> {
     let mut sep: Option<usize> = None;
     let mut i = 0;
-    for j in 0..block.len() {
+    for (j, line) in block.data.iter_mut().enumerate() {
         i = j;
-        let line = block.data[j].clone();
-        if pat.is_match(&line) {
+        if pat.is_match(line) {
             if let Some(s) = sep.filter(|s| *s > 0) {
                 return Err(TableError(
                     format!(
@@ -59,7 +58,7 @@ fn find_head_body_sep(block: &mut StringList, pat: &Regex) -> Result<Option<usiz
                 ));
             }
             sep = Some(j);
-            block.data[j] = line.replace('=', "-");
+            *line = line.replace('=', "-");
         }
     }
     if sep == Some(0) || sep == Some(block.len().wrapping_sub(1)) {
@@ -103,8 +102,8 @@ impl Grid {
             };
             update(&mut self.rowseps, rowseps);
             update(&mut self.colseps, colseps);
-            for col in left..right {
-                self.done[col] = bottom as isize - 1;
+            for done in &mut self.done[left..right] {
+                *done = bottom as isize - 1;
             }
             let mut cellblock = self.block.get_2d_block(top + 1, left + 1, bottom, right);
             cellblock.replace("\x00", "");

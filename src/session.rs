@@ -51,11 +51,21 @@ use sign::{
 };
 use useragent::{Feature, UserAgent};
 
+#[derive(Default)]
+struct CredentialSlot {
+    /// `None` = not loaded yet, `Some(None)` = no credentials, `Some(Some(c))` = loaded.
+    loaded: Option<Option<credentials::LoadedCredentials>>,
+    /// Access key rejected by a service (`ExpiredToken` / `ExpiredTokenException`).
+    invalidated_access_key: Option<String>,
+    /// Refresh failed with a recoverable error (in backoff); keep using cached credentials.
+    refresh_blocked: bool,
+}
+
 pub struct Session {
     config: Config,
     http: tokio::sync::OnceCell<Arc<HttpClient>>,
     retry_states: Mutex<HashMap<String, Arc<RetryState>>>,
-    credentials: tokio::sync::OnceCell<Option<credentials::LoadedCredentials>>,
+    credentials: tokio::sync::Mutex<CredentialSlot>,
     /// Whether the credentials were resolved when the first client was
     /// created (`Session.create_client` calls `get_credentials`).
     credentials_resolved: tokio::sync::OnceCell<()>,
@@ -265,7 +275,7 @@ impl Session {
             config,
             http: tokio::sync::OnceCell::new(),
             retry_states: Mutex::new(HashMap::new()),
-            credentials: tokio::sync::OnceCell::new(),
+            credentials: tokio::sync::Mutex::new(CredentialSlot::default()),
             credentials_resolved: tokio::sync::OnceCell::new(),
             credential_sources: Default::default(),
             proxied: None,
@@ -448,15 +458,73 @@ impl Session {
     async fn loaded_credentials(
         &self,
         region: Option<&str>,
-    ) -> Result<Option<&credentials::LoadedCredentials>, SessionError> {
-        Ok(self
-            .credentials
-            .get_or_try_init(|| {
-                useragent::load_credentials_in_command();
-                credentials::load_credentials(&self.config, region, Some(&self.credential_sources))
-            })
-            .await?
-            .as_ref())
+    ) -> Result<Option<credentials::LoadedCredentials>, SessionError> {
+        let mut slot = self.credentials.lock().await;
+        if let Some(existing) = slot.loaded.clone() {
+            if let Some(current) = &existing
+                && current.is_resilient()
+                && !slot.refresh_blocked
+                && slot.invalidated_access_key.as_deref()
+                    == Some(current.credentials.access_key.as_str())
+            {
+                let rejected_key = current.credentials.access_key.clone();
+                let method = current.method;
+                match credentials::refresh_credentials(
+                    &self.config,
+                    region,
+                    Some(&self.credential_sources),
+                    &rejected_key,
+                )
+                .await
+                {
+                    Ok(Some(fresh))
+                        if fresh.credentials.access_key != rejected_key
+                            && fresh.expiry.is_none_or(|e| e.seconds_remaining() > 0.0) =>
+                    {
+                        slot.loaded = Some(Some(fresh.clone()));
+                        slot.invalidated_access_key = None;
+                        slot.refresh_blocked = false;
+                        return Ok(Some(fresh));
+                    }
+                    Ok(_) => {
+                        slot.refresh_blocked = true;
+                        return Ok(existing);
+                    }
+                    Err(e) if credentials::is_nonrecoverable_refresh_error(method, &e) => {
+                        return Err(e);
+                    }
+                    Err(_) => {
+                        slot.refresh_blocked = true;
+                        return Ok(existing);
+                    }
+                }
+            }
+            return Ok(existing);
+        }
+        useragent::load_credentials_in_command();
+        let loaded =
+            credentials::load_credentials(&self.config, region, Some(&self.credential_sources))
+                .await?;
+        slot.loaded = Some(loaded.clone());
+        Ok(loaded)
+    }
+
+    /// `AuthErrorInvalidationHandler.invalidate_on_auth_error` /
+    /// `invalidate_rejected_credentials`.
+    async fn invalidate_credentials(&self, access_key: &str) {
+        let mut slot = self.credentials.lock().await;
+        let cache_key = match &slot.loaded {
+            Some(Some(current))
+                if current.is_resilient() && current.credentials.access_key == access_key =>
+            {
+                current.cache_key.clone()
+            }
+            _ => return,
+        };
+        slot.invalidated_access_key = Some(access_key.to_string());
+        if let Some(cache_key) = &cache_key {
+            credentials::invalidate_cli_cache(&self.config, cache_key, access_key);
+        }
     }
 
     /// `get_credentials` of `Session.create_client` for the command's first
@@ -464,7 +532,7 @@ impl Session {
     /// fail, before the client is called; deferred credentials are fetched
     /// when a request is signed.
     pub async fn resolve_credentials(&self, region: Option<&str>) -> Result<(), SessionError> {
-        if self.config.globals().no_sign_request || self.credentials.initialized() {
+        if self.config.globals().no_sign_request || self.credentials.lock().await.loaded.is_some() {
             return Ok(());
         }
         self.credentials_resolved
@@ -476,7 +544,10 @@ impl Session {
                 )
                 .await?;
                 if !resolved.as_ref().is_some_and(|c| c.deferred) {
-                    let _ = self.credentials.set(resolved);
+                    let mut slot = self.credentials.lock().await;
+                    if slot.loaded.is_none() {
+                        slot.loaded = Some(resolved);
+                    }
                 }
                 Ok::<(), SessionError>(())
             })
@@ -807,7 +878,8 @@ impl Session {
                 };
                 // `before-sign.<service>`.
                 crate::commands::services::agent_registry::before_sign(&sid, &choice.version)?;
-                self.sign(&mut req, &choice, &ctx, settings.region.as_deref())
+                let signing_access_key = self
+                    .sign(&mut req, &choice, &ctx, settings.region.as_deref())
                     .await?;
                 let ua = user_agent
                     .get_or_insert_with(|| self.user_agent(model, &settings, extra_features));
@@ -874,6 +946,11 @@ impl Session {
                     Err(e) => (None, Some(e)),
                 };
                 let error_code = response.as_ref().and_then(classify);
+                if policy.is_invalid_credential(error_code.as_deref())
+                    && let Some(ak) = signing_access_key.as_deref()
+                {
+                    self.invalidate_credentials(ak).await;
+                }
                 if crate::debuglog::enabled()
                     && let Some(r) = &response
                 {
@@ -1081,7 +1158,7 @@ impl Session {
         choice: &sign::SignerChoice,
         ctx: &PayloadContext,
         client_region: Option<&str>,
-    ) -> Result<(), SessionError> {
+    ) -> Result<Option<String>, SessionError> {
         match &choice.version {
             SignatureVersion::Unsigned => {
                 if ctx.checksum_in_trailer {
@@ -1091,7 +1168,7 @@ impl Session {
                         sign::STREAMING_UNSIGNED_PAYLOAD_TRAILER,
                     );
                 }
-                Ok(())
+                Ok(None)
             }
             SignatureVersion::Bearer => {
                 let token =
@@ -1114,7 +1191,7 @@ impl Session {
                     "Authorization",
                     &format!("Bearer {token}"),
                 );
-                Ok(())
+                Ok(None)
             }
             version => {
                 if client_region.is_none() {
@@ -1128,6 +1205,7 @@ impl Session {
                     .credentials(client_region)
                     .await?
                     .ok_or_else(SessionError::no_credentials)?;
+                let access_key = creds.access_key.clone();
                 let region = choice.region.clone().unwrap_or_default();
                 match version {
                     SignatureVersion::V4a { s3 } => SigV4a {
@@ -1136,7 +1214,7 @@ impl Session {
                         region_set: region,
                         s3: *s3,
                     }
-                    .add_auth(req, ctx, Utc::now()),
+                    .add_auth(req, ctx, Utc::now())?,
                     SignatureVersion::V4 { s3 } => {
                         SigV4 {
                             credentials: creds,
@@ -1145,11 +1223,9 @@ impl Session {
                             s3: *s3,
                         }
                         .add_auth(req, ctx, Utc::now());
-                        Ok(())
                     }
                     SignatureVersion::V2 => {
                         SigV2 { credentials: creds }.add_auth(req, Utc::now());
-                        Ok(())
                     }
                     SignatureVersion::Other(name) => {
                         SigV4 {
@@ -1159,10 +1235,10 @@ impl Session {
                             s3: name.starts_with("s3") || name.contains("s3express"),
                         }
                         .add_auth(req, ctx, Utc::now());
-                        Ok(())
                     }
                     SignatureVersion::Unsigned | SignatureVersion::Bearer => unreachable!(),
                 }
+                Ok(Some(access_key))
             }
         }
     }

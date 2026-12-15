@@ -147,6 +147,42 @@ fn token_to_credentials(token: &Value) -> Option<LoginCredentials> {
     })
 }
 
+const MALFORMED_TOKEN_MESSAGE: &str = "Error loading login session token: Failed to load access token from token cache, the cached token is malformed. Please reauthenticate with 'aws login'.";
+
+/// `LoginCredentialFetcher._load_token`: validate the cached token file.
+fn load_validated_token(
+    cache: &JsonFileCache,
+    session_name: &str,
+) -> Result<(Value, LoginCredentials), SessionError> {
+    let key = cache_key(session_name);
+    if !cache.contains(&key) {
+        return Err(login_error(format!(
+            "Error loading login session token: Unable to load a existing login session for session {session_name}, Please reauthenticate with 'aws login'."
+        )));
+    }
+    let Some(token) = cache.get(&key) else {
+        return Err(login_error(MALFORMED_TOKEN_MESSAGE));
+    };
+    if !matches!(token, Value::Map(_)) {
+        return Err(login_error(MALFORMED_TOKEN_MESSAGE));
+    }
+    let complete = ["accessToken", "refreshToken", "dpopKey", "clientId"]
+        .iter()
+        .all(|k| token.get(k).is_some());
+    if !complete {
+        return Err(login_error(
+            "Error loading login session token: Failed to load access token from token cache, missing one or more required fields.",
+        ));
+    }
+    let Some(cached) = token_to_credentials(&token) else {
+        return Err(login_error(MALFORMED_TOKEN_MESSAGE));
+    };
+    if PyDateTime::parse(&cached.expiry).is_none() {
+        return Err(login_error(MALFORMED_TOKEN_MESSAGE));
+    }
+    Ok((token, cached))
+}
+
 /// `LoginCredentialFetcher.load_cached_credentials`: the credentials of the
 /// cached token, which `LoginProvider.load` returns before any refresh.
 pub fn cached_login_credentials(
@@ -154,48 +190,48 @@ pub fn cached_login_credentials(
     session_name: &str,
 ) -> Result<LoginCredentials, SessionError> {
     let cache = cache::login_cache(config);
-    let Some(token) = load_token(&cache, session_name) else {
-        return Err(login_error(format!(
-            "Error loading login session token: Unable to load a existing login session for session {session_name}, Please reauthenticate with 'aws login'."
-        )));
-    };
-    let complete = ["accessToken", "refreshToken", "dpopKey", "clientId"]
-        .iter()
-        .all(|k| token.get(k).is_some());
-    let cached = if complete {
-        token_to_credentials(&token)
-    } else {
-        None
-    };
-    let Some(cached) = cached else {
-        return Err(login_error(
-            "Error loading login session token: Failed to load access token from token cache, missing one or more required fields.",
-        ));
-    };
-    Ok(cached)
+    load_validated_token(&cache, session_name).map(|(_, cached)| cached)
 }
 
-/// `LoginProvider.load` + `RefreshableCredentials` refresh: the cached
-/// credentials, refreshed with `signin:CreateOAuth2Token` when they expire
-/// within the refresh windows.
+enum RefreshFailure {
+    Recoverable,
+    NonRecoverable(SessionError),
+}
+
+/// `LoginProvider.load` + `_ResilientRefreshableCredentials` refresh: the
+/// cached credentials, refreshed with `signin:CreateOAuth2Token` when they
+/// expire within the advisory window (5 min at load time) or were rejected
+/// by a service (`invalidated_access_key`). Recoverable refresh failures
+/// fall back to the cached credentials.
 pub async fn login_credentials(
     config: &Config,
     session_name: &str,
+    invalidated_access_key: Option<&str>,
 ) -> Result<LoginCredentials, SessionError> {
     let cache = cache::login_cache(config);
-    let cached = cached_login_credentials(config, session_name)?;
-    // `RefreshableCredentials`: advisory refresh 15 minutes before
-    // expiry, mandatory 10 minutes before.
+    let (_, cached) = load_validated_token(&cache, session_name)?;
+    // `_ResilientRefreshableCredentials._compute_advisory_refresh_timeout`:
+    // <=20m -> 5m, <90m -> 15m, >=90m -> 60m, so at initial load a refresh
+    // is needed only when less than 5 minutes remain (or when invalidated).
     let remaining = PyDateTime::parse(&cached.expiry)
         .map(|e| e.seconds_remaining())
         .unwrap_or(0.0);
-    if remaining >= 15.0 * 60.0 {
+    if invalidated_access_key.is_none() && remaining >= 5.0 * 60.0 {
         return Ok(cached);
     }
-    match refresh(config, &cache, session_name).await {
-        Ok(c) => Ok(c),
-        Err(_) if remaining >= 10.0 * 60.0 => Ok(cached),
-        Err(e) => Err(e.into_deferred()),
+    match refresh(config, &cache, session_name, invalidated_access_key).await {
+        Ok(fresh) => {
+            let expired =
+                PyDateTime::parse(&fresh.expiry).is_none_or(|e| e.seconds_remaining() <= 0.0);
+            let same_rejected = invalidated_access_key.is_some_and(|ak| fresh.access_key == ak);
+            if expired || same_rejected {
+                Ok(cached)
+            } else {
+                Ok(fresh)
+            }
+        }
+        Err(RefreshFailure::NonRecoverable(e)) => Err(e.into_deferred()),
+        Err(RefreshFailure::Recoverable) => Ok(cached),
     }
 }
 
@@ -204,25 +240,23 @@ async fn refresh(
     config: &Config,
     cache: &JsonFileCache,
     session_name: &str,
-) -> Result<LoginCredentials, SessionError> {
+    invalidated_access_key: Option<&str>,
+) -> Result<LoginCredentials, RefreshFailure> {
     FEATURES
         .iter()
         .copied()
         .for_each(super::useragent::register_context);
-    let Some(mut token) = load_token(cache, session_name) else {
-        return Err(login_error(
-            "Error loading login session token: Private key not found in cached token.",
-        ));
-    };
+    let (mut token, _) =
+        load_validated_token(cache, session_name).map_err(RefreshFailure::NonRecoverable)?;
     let Some(pem) = token.get("dpopKey").and_then(Value::as_str) else {
-        return Err(login_error(
+        return Err(RefreshFailure::NonRecoverable(login_error(
             "Error loading login session token: Private key not found in cached token.",
-        ));
+        )));
     };
     let key = DpopKey::from_pem(pem).map_err(|e| {
-        login_error(format!(
+        RefreshFailure::NonRecoverable(login_error(format!(
             "Error loading login session token: Unable to load private key from cached token: {e}"
-        ))
+        )))
     })?;
     if let Some(exp) = token
         .get("accessToken")
@@ -231,6 +265,7 @@ async fn refresh(
         .and_then(PyDateTime::parse)
         && exp.seconds_remaining() > 5.0 * 60.0
         && let Some(c) = token_to_credentials(&token)
+        && invalidated_access_key != Some(c.access_key.as_str())
     {
         return Ok(c);
     }
@@ -240,8 +275,9 @@ async fn refresh(
         .filter(|r| !r.is_empty())
         .map(str::to_string)
         .or_else(|| config.region().ok().flatten());
-    let client =
-        ApiClient::new(config, "signin", region, None, None)?.with_features(FEATURES.to_vec());
+    let client = ApiClient::new(config, "signin", region, None, None)
+        .map_err(|_| RefreshFailure::Recoverable)?
+        .with_features(FEATURES.to_vec());
     let mut input = Map::new();
     input.insert(
         "clientId".into(),
@@ -262,27 +298,28 @@ async fn refresh(
         Ok(r) => r,
         Err(ApiError::Service(f)) if f.code == "AccessDeniedException" => {
             let error_type = f.parsed.get("error").and_then(Value::as_str).unwrap_or("");
-            return Err(login_error(match error_type {
-                "TOKEN_EXPIRED" => {
-                    "Your session has expired. Please reauthenticate using 'aws login'."
-                }
-                "USER_CREDENTIALS_CHANGED" => {
-                    "Unable to refresh login credentials because of a change in your password. Please reauthenticate with your new password using 'aws login'."
-                }
-                "INSUFFICIENT_PERMISSIONS" => {
-                    "Unable to create or refresh login credentials due to insufficient permissions. You may be missing permission for the 'signin:CreateOAuth2Token' action."
-                }
-                _ => {
-                    "An unspecified error happened when resolving AWS credentials or refreshing a login session profile."
-                }
-            }));
+            return Err(match error_type {
+                "TOKEN_EXPIRED" => RefreshFailure::NonRecoverable(login_error(
+                    "Your session has expired. Please reauthenticate using 'aws login'.",
+                )),
+                "USER_CREDENTIALS_CHANGED" => RefreshFailure::NonRecoverable(login_error(
+                    "Unable to refresh login credentials because of a change in your password. Please reauthenticate with your new password using 'aws login'.",
+                )),
+                "INSUFFICIENT_PERMISSIONS" => RefreshFailure::NonRecoverable(login_error(
+                    "Unable to create or refresh login credentials due to insufficient permissions. You may be missing permission for the 'signin:CreateOAuth2Token' action.",
+                )),
+                _ => RefreshFailure::Recoverable,
+            });
         }
-        Err(e) => return Err(e.into_session_error()),
+        Err(ApiError::Service(f)) if f.code == "ValidationException" => {
+            return Err(RefreshFailure::NonRecoverable(
+                ApiError::Service(f).into_session_error(),
+            ));
+        }
+        Err(_) => return Err(RefreshFailure::Recoverable),
     };
     let Some(output) = response.get("tokenOutput") else {
-        return Err(login_error(
-            "Error loading login session token: Failed to refresh an access token.",
-        ));
+        return Err(RefreshFailure::Recoverable);
     };
     let expires_in = output.get("expiresIn").and_then(Value::as_i64).unwrap_or(0);
     let at = output.get("accessToken").cloned().unwrap_or(Value::Null);
@@ -312,9 +349,7 @@ async fn refresh(
         );
     }
     save_token(cache, session_name, &token);
-    token_to_credentials(&token).ok_or_else(|| {
-        login_error("Error loading login session token: Failed to refresh an access token.")
-    })
+    token_to_credentials(&token).ok_or(RefreshFailure::Recoverable)
 }
 
 #[cfg(test)]

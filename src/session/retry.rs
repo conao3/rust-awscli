@@ -59,6 +59,9 @@ pub const THROTTLED_ERROR_CODES: &[&str] = &[
 /// `ThrottlingStatusCodeChecker._THROTTLING_STATUS_CODES`.
 pub const THROTTLING_STATUS_CODES: &[u16] = &[429];
 
+/// `botocore.utils.INVALID_CREDENTIAL_ERROR_CODES`.
+pub const INVALID_CREDENTIAL_ERROR_CODES: &[&str] = &["ExpiredToken", "ExpiredTokenException"];
+
 /// `standard._SERVICE_MAX_ATTEMPTS`, keyed by the hyphenized service id.
 fn service_max_attempts(service_id: &str) -> Option<u32> {
     matches!(service_id, "dynamodb" | "dynamodb-streams").then_some(4)
@@ -146,6 +149,12 @@ impl RetryPolicy {
             && !self.is_modeled_error(o.error_code)
     }
 
+    /// `InvalidCredentialRetryableChecker.is_retryable`.
+    pub fn is_invalid_credential(&self, code: Option<&str>) -> bool {
+        code.is_some_and(|c| INVALID_CREDENTIAL_ERROR_CODES.contains(&c))
+            && !self.is_modeled_error(code)
+    }
+
     /// `ThrottlingErrorDetector.is_throttling_error_from_context`.
     pub fn is_throttling(&self, o: &AttemptOutcome<'_>) -> bool {
         if o.error_code
@@ -171,6 +180,7 @@ impl RetryPolicy {
             .error_code
             .is_some_and(|c| THROTTLED_ERROR_CODES.contains(&c));
         let throttling_status = self.is_throttling_status(o);
+        let invalid_credential = self.is_invalid_credential(o.error_code);
         let modeled = self.modeled_type(o.error_code).is_some();
         // `special.RetryIDPCommunicationError`.
         let idp = self.service_name == "sts" && o.error_code == Some("IDPCommunicationError");
@@ -186,7 +196,7 @@ impl RetryPolicy {
                         .is_none_or(|e| e != actual)
                 })
             });
-        transient || throttled || throttling_status || modeled || idp || ddb
+        transient || throttled || throttling_status || invalid_credential || modeled || idp || ddb
     }
 }
 
@@ -584,8 +594,29 @@ mod tests {
             (429, Some("ModeledPlain"), false),
             (400, Some("ModeledThing"), true),
             (400, Some("IDPCommunicationError"), true),
+            (400, Some("ExpiredToken"), true),
+            (400, Some("ExpiredTokenException"), true),
             (200, None, false),
         ];
+        // A modeled ExpiredToken / ExpiredTokenException is not retried as a
+        // signing credential error.
+        let mut modeled_expired = policy(3);
+        modeled_expired
+            .modeled
+            .push(("ExpiredTokenException".into(), None));
+        let r400 = resp(400);
+        assert!(!modeled_expired.is_retryable_condition(&AttemptOutcome {
+            attempt: 1,
+            response: Some(&r400),
+            error_code: Some("ExpiredTokenException"),
+            exception: None,
+        }));
+        assert!(modeled_expired.is_retryable_condition(&AttemptOutcome {
+            attempt: 1,
+            response: Some(&r400),
+            error_code: Some("ExpiredToken"),
+            exception: None,
+        }));
         for (status, code, expected) in cases {
             let r = resp(*status);
             let o = AttemptOutcome {

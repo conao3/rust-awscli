@@ -482,7 +482,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "continuum",
-        "2ab948bd26693b7c6601a51d65097f5fdc65e801e8fd6350132b0876c911359b",
+        "1a3209b162585d76e4271c6b03c82ac2f838ff0c59052ed63cd3b7b7aba81a70",
     ),
     (
         "controlcatalog",
@@ -814,7 +814,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "inspector-scan",
-        "d19c0c398dc066c9cfb276be31ad77d01d6564135994a7785d5183f358ad8072",
+        "c0f17dcbe0a17590a2716340ca07808d3202d13945388ef7f516f16535d9b7ad",
     ),
     (
         "inspector2",
@@ -1278,7 +1278,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "payment-cryptography-data",
-        "9e34afb7e75656cfee415003218b5c1a7df5ccd9ce0aa3f9778c352eda189aca",
+        "e9690b47992fe040911535a55f9b90db25b3e01a09b40ae50ad9de6a0dda1617",
     ),
     (
         "payments",
@@ -1406,7 +1406,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "resiliencehubv2",
-        "b51f1e5fdb9e5ec656c6b4fcc995d04146beedc7a3a498fe20da7d21f5f476e5",
+        "c8a9b72a9548176ec3bb6db0d6eff816a3324a9a335c030957610ae08f2232f0",
     ),
     (
         "resource-explorer-2",
@@ -1426,7 +1426,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "route53",
-        "2515f6229206b13e2d7f98417ae3ebb8680b4b9ade57494eea06945872f9e372",
+        "adf87724e780d8ea124499a5a6707398f6cda050a9bcdf3a3b05cb8e5b139a9e",
     ),
     (
         "route53-recovery-cluster",
@@ -1486,7 +1486,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "sagemaker",
-        "b4dba4a01ed8bb870cd29548dc1f1bc2b713269000d952412257ba758da4fa5f",
+        "e962cedb59469b5b1126a0cd410edae10c2915d2699a781846a0f6938448a1d5",
     ),
     (
         "sagemaker-a2i-runtime",
@@ -1762,7 +1762,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "vpc-lattice",
-        "e2dbf9c50eef8ae2280ddafb0fdda4a8250d7e19d7eb1db49fdfb3bb4a51da82",
+        "e8b5ddddecedd99835c2eaf4767a0a6ebe3e4bad4c5ad84e879283d81e35f6ec",
     ),
     (
         "waf",

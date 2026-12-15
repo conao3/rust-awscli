@@ -14,10 +14,6 @@ use crate::value::Value;
 const METADATA_BASE_URL: &str = "http://169.254.169.254/";
 const METADATA_BASE_URL_IPV6: &str = "http://[fd00:ec2::254]/";
 
-/// `_DEFAULT_ADVISORY_REFRESH_TIMEOUT`, the `ec2_credential_refresh_window`
-/// of `create_credential_resolver`.
-const CREDENTIAL_REFRESH_WINDOW: i64 = 15 * 60;
-
 /// `urlsplit(url).hostname`: the host of the network location, lower
 /// case, without the brackets of an IPv6 address.
 fn hostname(url: &str) -> Option<String> {
@@ -305,12 +301,12 @@ pub fn fetch_region(config: &Config) -> Result<Option<String>, SessionError> {
 }
 
 /// The credentials of the instance's IAM role
-/// (`InstanceMetadataFetcher.retrieve_iam_role_credentials`).
+/// (`InstanceMetadataFetcher._retrieve_iam_role_credentials`).
 pub struct RoleCredentials {
     pub access_key: String,
     pub secret_key: String,
     pub token: String,
-    pub expiry_time: String,
+    pub expiry_time: Option<String>,
 }
 
 /// `InstanceMetadataFetcher.retrieve_iam_role_credentials` with the
@@ -364,37 +360,10 @@ pub async fn fetch_role_credentials(
     {
         return Ok(None);
     }
-    let mut expiry_time = field("Expiration").unwrap_or_default();
-    evaluate_expiration(&mut expiry_time);
     Ok(Some(RoleCredentials {
         access_key: field("AccessKeyId").unwrap_or_default(),
         secret_key: field("SecretAccessKey").unwrap_or_default(),
         token: field("Token").unwrap_or_default(),
-        expiry_time,
+        expiry_time: field("Expiration"),
     }))
-}
-
-/// `_evaluate_expiration`: credentials that expire within the refresh
-/// window and a jitter of 120 to 600 seconds are extended to that much
-/// from now, so that a credential service outage does not fail the
-/// command.
-fn evaluate_expiration(expiry_time: &mut String) {
-    let Ok(expiration) = chrono::NaiveDateTime::parse_from_str(expiry_time, "%Y-%m-%dT%H:%M:%SZ")
-    else {
-        return;
-    };
-    let interval = CREDENTIAL_REFRESH_WINDOW + rand::random_range(120..=600);
-    let now = chrono::Utc::now().naive_utc();
-    let offset = chrono::Duration::seconds(interval);
-    if now >= expiration - offset {
-        *expiry_time = (now + offset).format("%Y-%m-%dT%H:%M:%SZ").to_string();
-        crate::debuglog::log(
-            "botocore.utils",
-            "INFO",
-            &format!(
-                "Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted again within the next {:.0} minutes.",
-                interval as f64 / 60.0
-            ),
-        );
-    }
 }

@@ -43,6 +43,9 @@ pub struct LoadedCredentials {
     /// `DeferredRefreshableCredentials` not refreshed yet: the provider
     /// fetches them when a request is signed.
     pub deferred: bool,
+    /// `~/.aws/cli/cache/<key>.json` key for file-cached providers
+    /// (`assume-role`, `assume-role-with-web-identity`, `sso`).
+    pub cache_key: Option<String>,
 }
 
 /// The source credentials of the assume role profiles the session
@@ -78,7 +81,22 @@ impl LoadedCredentials {
             expiry: None,
             account_id: None,
             deferred: false,
+            cache_key: None,
         }
+    }
+
+    /// Whether this provider uses `_ResilientRefreshableCredentials` /
+    /// `_DeferredResilientRefreshableCredentials` in botocore.
+    pub fn is_resilient(&self) -> bool {
+        matches!(
+            self.method,
+            "assume-role"
+                | "assume-role-with-web-identity"
+                | "sso"
+                | "login"
+                | "container-role"
+                | "iam-role"
+        )
     }
 }
 
@@ -150,7 +168,73 @@ pub async fn load_credentials(
     region: Option<&str>,
     sources: Option<&SourceCache>,
 ) -> Result<Option<LoadedCredentials>, SessionError> {
-    resolve_credentials(config, region, true, sources).await
+    resolve_credentials(config, region, true, sources, None).await
+}
+
+/// Re-fetch credentials after an auth error rejected `bypass_access_key`.
+pub async fn refresh_credentials(
+    config: &Config,
+    region: Option<&str>,
+    sources: Option<&SourceCache>,
+    bypass_access_key: &str,
+) -> Result<Option<LoadedCredentials>, SessionError> {
+    resolve_credentials(config, region, true, sources, Some(bypass_access_key)).await
+}
+
+/// `CachedCredentialFetcher._invalidate`: expire matching cached
+/// credentials in `~/.aws/cli/cache` so refresh fetches new ones.
+pub fn invalidate_cli_cache(config: &Config, cache_key: &str, access_key: &str) {
+    let cache = cache::cli_cache(config);
+    let Some(mut cached) = cache.get(cache_key) else {
+        return;
+    };
+    let matches = cached
+        .get("Credentials")
+        .and_then(|c| c.get("AccessKeyId"))
+        .and_then(Value::as_str)
+        == Some(access_key);
+    if !matches {
+        return;
+    }
+    if let Some(creds) = cached
+        .as_map_mut()
+        .and_then(|m| m.get_mut("Credentials"))
+        .and_then(Value::as_map_mut)
+    {
+        creds.insert("Expiration".into(), Value::str(pydatetime::utc_after(0)));
+        let _ = cache.set(cache_key, &cached);
+    }
+}
+
+/// `_ResilientRefreshableCredentials._is_nonrecoverable_refresh_error`
+/// when refreshing after credentials were rejected or expired.
+pub fn is_nonrecoverable_refresh_error(method: &str, err: &SessionError) -> bool {
+    match method {
+        "login" => true,
+        "sso" => {
+            err.message.starts_with("Error loading SSO Token:")
+                || err
+                    .message
+                    .starts_with("The SSO session associated with this profile has expired")
+                || err
+                    .message
+                    .starts_with("Error when retrieving token from sso:")
+        }
+        "assume-role" | "assume-role-with-web-identity" => {
+            err.kind == ErrorKind::ServiceError
+                && [
+                    "(AccessDenied)",
+                    "(IDPRejectedClaim)",
+                    "(InvalidIdentityToken)",
+                    "(MalformedPolicyDocument)",
+                    "(PackedPolicyTooLarge)",
+                    "(RegionDisabledException)",
+                ]
+                .iter()
+                .any(|code| err.message.contains(code))
+        }
+        _ => false,
+    }
 }
 
 /// `Session.get_credentials()` without the first refresh of deferred
@@ -161,7 +245,7 @@ pub async fn load_deferred_credentials(
     region: Option<&str>,
     sources: Option<&SourceCache>,
 ) -> Result<Option<LoadedCredentials>, SessionError> {
-    resolve_credentials(config, region, false, sources).await
+    resolve_credentials(config, region, false, sources, None).await
 }
 
 async fn resolve_credentials(
@@ -169,6 +253,7 @@ async fn resolve_credentials(
     region: Option<&str>,
     fetch: bool,
     sources: Option<&SourceCache>,
+    bypass_access_key: Option<&str>,
 ) -> Result<Option<LoadedCredentials>, SessionError> {
     // `create_credential_resolver` reads `metadata_service_timeout`, which
     // raises `ProfileNotFound` for a missing profile.
@@ -182,6 +267,7 @@ async fn resolve_credentials(
         assume_role_features: std::sync::Mutex::new(Vec::new()),
         fetch,
         sources,
+        bypass_access_key,
     };
     if !disable_env && let Some(c) = env_provider(config)? {
         useragent::register(&[Feature::CredentialsEnvVars]);
@@ -254,6 +340,9 @@ struct Resolver<'a> {
     /// login) fetch their credentials now, as the first refresh does.
     fetch: bool,
     sources: Option<&'a SourceCache>,
+    /// Access key to bypass in provider caches during refresh after
+    /// credential invalidation.
+    bypass_access_key: Option<&'a str>,
 }
 
 impl<'a> Resolver<'a> {
@@ -397,44 +486,54 @@ impl<'a> Resolver<'a> {
             }
             let cache = (!memory_cache).then(|| cache::cli_cache(self.config));
             let response = async {
-                Ok::<Value, SessionError>(match cache.as_ref().and_then(|c| fetcher.cached(c)) {
-                    Some(r) => r,
-                    None => {
-                        let mut kwargs = fetcher.kwargs.clone();
-                        if let Some(serial) = &mfa_serial {
-                            let code = super::prompt::getpass(&format!(
-                                "Enter MFA code for {serial}: "
-                            ))
-                            .map_err(|e| SessionError::new(ErrorKind::General, e.message()))?;
-                            kwargs.insert("TokenCode".into(), Value::str(code));
+                Ok::<Value, SessionError>(
+                    match cache
+                        .as_ref()
+                        .and_then(|c| fetcher.cached(c, self.bypass_access_key))
+                    {
+                        Some(r) => r,
+                        None => {
+                            let mut kwargs = fetcher.kwargs.clone();
+                            if let Some(serial) = &mfa_serial {
+                                let code = super::prompt::getpass(&format!(
+                                    "Enter MFA code for {serial}: "
+                                ))
+                                .map_err(|e| SessionError::new(ErrorKind::General, e.message()))?;
+                                kwargs.insert("TokenCode".into(), Value::str(code));
+                            }
+                            fetcher_features
+                                .iter()
+                                .copied()
+                                .for_each(useragent::register_context);
+                            let client = ApiClient::new(
+                                self.config,
+                                "sts",
+                                self.region.clone(),
+                                None,
+                                Some(source_credentials.credentials.clone()),
+                            )?
+                            .with_features(fetcher_features.clone());
+                            let mut response = client
+                                .call("AssumeRole", &Value::Map(kwargs), None)
+                                .await
+                                .map_err(ApiError::into_session_error)?;
+                            add_account_id_to_response(&mut response);
+                            if let Some(cache) = &cache {
+                                let _ = cache.set(&fetcher.cache_key, &response);
+                            }
+                            response
                         }
-                        fetcher_features
-                            .iter()
-                            .copied()
-                            .for_each(useragent::register_context);
-                        let client = ApiClient::new(
-                            self.config,
-                            "sts",
-                            self.region.clone(),
-                            None,
-                            Some(source_credentials.credentials.clone()),
-                        )?
-                        .with_features(fetcher_features.clone());
-                        let mut response = client
-                            .call("AssumeRole", &Value::Map(kwargs), None)
-                            .await
-                            .map_err(ApiError::into_session_error)?;
-                        add_account_id_to_response(&mut response);
-                        if let Some(cache) = &cache {
-                            let _ = cache.set(&fetcher.cache_key, &response);
-                        }
-                        response
-                    }
-                })
+                    },
+                )
             }
             .await
             .map_err(SessionError::into_deferred)?;
-            credentials_from_response("assume-role", &response).map_err(SessionError::into_deferred)
+            let mut creds = credentials_from_response("assume-role", &response)
+                .map_err(SessionError::into_deferred)?;
+            if cache.is_some() {
+                creds.cache_key = Some(fetcher.cache_key);
+            }
+            Ok(creds)
         })
     }
 
@@ -580,35 +679,43 @@ impl<'a> Resolver<'a> {
         }
         let cache = (!memory_cache).then(|| cache::cli_cache(self.config));
         let response = async {
-            Ok::<Value, SessionError>(match cache.as_ref().and_then(|c| fetcher.cached(c)) {
-                Some(r) => r,
-                None => {
-                    let mut kwargs = fetcher.kwargs.clone();
-                    kwargs.insert("WebIdentityToken".into(), Value::str(read_token()?));
-                    fetcher_features
-                        .iter()
-                        .copied()
-                        .for_each(useragent::register_context);
-                    let client =
-                        ApiClient::new(self.config, "sts", self.region.clone(), None, None)?
-                            .with_features(fetcher_features.clone());
-                    let mut response = client
-                        .call("AssumeRoleWithWebIdentity", &Value::Map(kwargs), None)
-                        .await
-                        .map_err(ApiError::into_session_error)?;
-                    add_account_id_to_response(&mut response);
-                    if let Some(cache) = &cache {
-                        let _ = cache.set(&fetcher.cache_key, &response);
+            Ok::<Value, SessionError>(
+                match cache
+                    .as_ref()
+                    .and_then(|c| fetcher.cached(c, self.bypass_access_key))
+                {
+                    Some(r) => r,
+                    None => {
+                        let mut kwargs = fetcher.kwargs.clone();
+                        kwargs.insert("WebIdentityToken".into(), Value::str(read_token()?));
+                        fetcher_features
+                            .iter()
+                            .copied()
+                            .for_each(useragent::register_context);
+                        let client =
+                            ApiClient::new(self.config, "sts", self.region.clone(), None, None)?
+                                .with_features(fetcher_features.clone());
+                        let mut response = client
+                            .call("AssumeRoleWithWebIdentity", &Value::Map(kwargs), None)
+                            .await
+                            .map_err(ApiError::into_session_error)?;
+                        add_account_id_to_response(&mut response);
+                        if let Some(cache) = &cache {
+                            let _ = cache.set(&fetcher.cache_key, &response);
+                        }
+                        response
                     }
-                    response
-                }
-            })
+                },
+            )
         }
         .await
         .map_err(SessionError::into_deferred)?;
-        credentials_from_response("assume-role-with-web-identity", &response)
-            .map(Some)
-            .map_err(SessionError::into_deferred)
+        let mut creds = credentials_from_response("assume-role-with-web-identity", &response)
+            .map_err(SessionError::into_deferred)?;
+        if cache.is_some() {
+            creds.cache_key = Some(fetcher.cache_key);
+        }
+        Ok(Some(creds))
     }
 
     /// `SSOProvider.load` with `SSOCredentialFetcher`.
@@ -699,8 +806,10 @@ impl<'a> Resolver<'a> {
             return Ok(Some(LoadedCredentials::deferred("sso")));
         }
         let cache = cache::cli_cache(self.config);
-        if let Some(cached) = cached_response(&cache, &cache_key) {
-            return credentials_from_response("sso", &cached).map(Some);
+        if let Some(cached) = cached_response(&cache, &cache_key, self.bypass_access_key) {
+            let mut creds = credentials_from_response("sso", &cached)?;
+            creds.cache_key = Some(cache_key);
+            return Ok(Some(creds));
         }
         async {
             let token = match &session_name {
@@ -749,10 +858,12 @@ impl<'a> Resolver<'a> {
             };
             let rc = response.get("roleCredentials").cloned().unwrap_or_default();
             let s = |k: &str| rc.get(k).cloned().unwrap_or(Value::Null);
-            let expiration_ms = rc
-                .get("expiration")
-                .and_then(Value::as_i64)
-                .unwrap_or_default();
+            let Some(expiration_ms) = rc.get("expiration").and_then(Value::as_i64) else {
+                return Err(retrieval_error(
+                    "sso",
+                    "Response did not contain: expiration",
+                ));
+            };
             let mut creds = Map::new();
             creds.insert("AccessKeyId".into(), s("accessKeyId"));
             creds.insert("SecretAccessKey".into(), s("secretAccessKey"));
@@ -769,7 +880,9 @@ impl<'a> Resolver<'a> {
             out.insert("Credentials".into(), Value::Map(creds));
             let out = Value::Map(out);
             let _ = cache.set(&cache_key, &out);
-            credentials_from_response("sso", &out).map(Some)
+            let mut creds = credentials_from_response("sso", &out)?;
+            creds.cache_key = Some(cache_key);
+            Ok(Some(creds))
         }
         .await
         .map_err(SessionError::into_deferred)
@@ -786,7 +899,9 @@ impl<'a> Resolver<'a> {
             super::login_token::cached_login_credentials(self.config, &session)?;
             return Ok(Some(LoadedCredentials::deferred("login")));
         }
-        let c = super::login_token::login_credentials(self.config, &session).await?;
+        let c =
+            super::login_token::login_credentials(self.config, &session, self.bypass_access_key)
+                .await?;
         let mut out = LoadedCredentials::new("login", c.access_key, c.secret_key, Some(c.token));
         out.expiry = PyDateTime::parse(&c.expiry);
         out.account_id = c.account_id;
@@ -842,7 +957,13 @@ impl<'a> Resolver<'a> {
             text(field("SecretAccessKey")?),
             field("Token")?.as_str().map(str::to_string),
         );
-        out.expiry = field("Expiration")?.as_str().and_then(PyDateTime::parse);
+        let expiration = response
+            .get("Expiration")
+            .filter(|v| !matches!(v, Value::Null))
+            .ok_or_else(|| {
+                retrieval_error("container-role", "Response did not contain: Expiration")
+            })?;
+        out.expiry = expiration.as_str().and_then(PyDateTime::parse);
         out.account_id = response
             .get("AccountId")
             .and_then(Value::as_str)
@@ -855,9 +976,15 @@ impl<'a> Resolver<'a> {
         let Some(c) = super::imds::fetch_role_credentials(self.config).await? else {
             return Ok(None);
         };
+        let Some(expiry_time) = c.expiry_time else {
+            return Err(retrieval_error(
+                "iam-role",
+                "Response did not contain: Expiration",
+            ));
+        };
         useragent::register(&[Feature::CredentialsImds]);
         let mut out = LoadedCredentials::new("iam-role", c.access_key, c.secret_key, Some(c.token));
-        out.expiry = PyDateTime::parse(&c.expiry_time);
+        out.expiry = PyDateTime::parse(&expiry_time);
         Ok(Some(out))
     }
 }
@@ -1042,15 +1169,28 @@ impl AssumeRoleFetcher {
         args
     }
 
-    fn cached(&self, cache: &JsonFileCache) -> Option<Value> {
-        cached_response(cache, &self.cache_key)
+    fn cached(&self, cache: &JsonFileCache, bypass_access_key: Option<&str>) -> Option<Value> {
+        cached_response(cache, &self.cache_key, bypass_access_key)
     }
 }
 
 /// `CachedCredentialFetcher._load_from_cache`: a cached response that
-/// does not expire within 15 minutes.
-fn cached_response(cache: &JsonFileCache, key: &str) -> Option<Value> {
+/// does not expire within 15 minutes and does not match `bypass_access_key`.
+fn cached_response(
+    cache: &JsonFileCache,
+    key: &str,
+    bypass_access_key: Option<&str>,
+) -> Option<Value> {
     let response = cache.get(key)?;
+    if let Some(bypass) = bypass_access_key
+        && response
+            .get("Credentials")
+            .and_then(|c| c.get("AccessKeyId"))
+            .and_then(Value::as_str)
+            == Some(bypass)
+    {
+        return None;
+    }
     let expiration = response
         .get("Credentials")?
         .get("Expiration")?
@@ -1083,7 +1223,7 @@ fn add_account_id_to_response(response: &mut Value) {
 }
 
 /// `CachedCredentialFetcher._get_cached_credentials` (and the
-/// `RefreshableCredentials` built from it).
+/// `_DeferredResilientRefreshableCredentials` built from it).
 fn credentials_from_response(
     method: &'static str,
     response: &Value,
@@ -1098,9 +1238,6 @@ fn credentials_from_response(
     );
     out.expiry = s("Expiration").and_then(|e| PyDateTime::parse(&e));
     out.account_id = s("AccountId");
-    if out.expiry.is_some_and(|e| e.seconds_remaining() <= 0.0) {
-        return Err(still_expired());
-    }
     Ok(out)
 }
 
@@ -1459,6 +1596,7 @@ fn preflight_assume_role(
         assume_role_features: std::sync::Mutex::new(Vec::new()),
         fetch: true,
         sources: None,
+        bypass_access_key: None,
     };
     let profile = resolver.profile(profile_name);
     let source_profile = section_str(&profile, "source_profile");
@@ -1509,6 +1647,7 @@ fn preflight_profile(
         assume_role_features: std::sync::Mutex::new(Vec::new()),
         fetch: true,
         sources: None,
+        bypass_access_key: None,
     };
     let profile = resolver.profile(profile_name);
     let from_env = |env: &str| (!disable_env).then(|| config.env(env)).flatten();

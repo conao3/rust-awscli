@@ -54,18 +54,26 @@ pub fn load_token(
     session_name: Option<&str>,
 ) -> Result<Value, SessionError> {
     let key = token_cache_key(start_url, session_name);
-    let Some(token) = cache.get(&key) else {
+    if !cache.contains(&key) {
         let name = session_name.unwrap_or(start_url);
         return Err(sso_error(format!(
             "Error loading SSO Token: Token for {name} does not exist"
         )));
-    };
-    if token.get("accessToken").is_none() || token.get("expiresAt").is_none() {
-        return Err(sso_error(format!(
-            "Error loading SSO Token: Token for {start_url} is invalid"
-        )));
     }
-    Ok(token)
+    let valid_token = cache.get(&key).filter(|token| {
+        token.get("accessToken").is_some()
+            && token
+                .get("expiresAt")
+                .and_then(Value::as_str)
+                .and_then(PyDateTime::parse)
+                .is_some()
+    });
+    match valid_token {
+        Some(token) => Ok(token),
+        None => Err(sso_error(format!(
+            "Error loading SSO Token: Token for {start_url} is invalid"
+        ))),
+    }
 }
 
 fn str_of<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
@@ -225,5 +233,27 @@ mod tests {
                 br#"{"region": "r", "scopes": null, "session_name": "s", "startUrl": "u", "tool": "botocore"}"#
             ))
         );
+    }
+
+    #[test]
+    fn load_token_rejects_invalid_json_and_expiry() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = JsonFileCache::new(dir.path());
+        let start_url = "https://example.awsapps.com/start";
+        let key = token_cache_key(start_url, Some("sess"));
+        let err = load_token(&cache, start_url, Some("sess")).unwrap_err();
+        assert!(err.message.contains("does not exist"));
+
+        std::fs::write(dir.path().join(format!("{key}.json")), "not-json").unwrap();
+        let err = load_token(&cache, start_url, Some("sess")).unwrap_err();
+        assert!(err.message.contains("is invalid"));
+
+        std::fs::write(
+            dir.path().join(format!("{key}.json")),
+            r#"{"accessToken":"t","expiresAt":"not-a-date"}"#,
+        )
+        .unwrap();
+        let err = load_token(&cache, start_url, Some("sess")).unwrap_err();
+        assert!(err.message.contains("is invalid"));
     }
 }

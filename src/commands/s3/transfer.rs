@@ -213,6 +213,11 @@ fn same_path(p: &Params, src: &str, dest: &str) -> bool {
     if src == dest {
         return true;
     }
+    if p.t("dir_op")
+        && src.strip_suffix('/').unwrap_or(src) == dest.strip_suffix('/').unwrap_or(dest)
+    {
+        return true;
+    }
     if dest.ends_with('/') {
         return src == join(dest, basename(src));
     }
@@ -3159,5 +3164,28 @@ mod tests {
             dest_path_comp_key(&files, Some("/x/dir/sub/a.txt")),
             ("b/pre/sub/a.txt".to_string(), "sub/a.txt".to_string())
         );
+    }
+
+    #[test]
+    fn same_path_recursive_trailing_slash() {
+        let mut a = Args(Map::new());
+        a.0.insert("paths_type".into(), Value::Str("s3s3".into()));
+        a.0.insert("dir_op".into(), Value::Bool(true));
+        let p = Params {
+            cmd: "mv".to_string(),
+            a,
+        };
+        assert!(same_path(&p, "s3://b/pre", "s3://b/pre/"));
+        assert!(same_path(&p, "s3://b/pre/", "s3://b/pre"));
+        assert!(!same_path(&p, "s3://b/pre", "s3://b/other/"));
+
+        let mut a2 = Args(Map::new());
+        a2.0.insert("paths_type".into(), Value::Str("s3s3".into()));
+        a2.0.insert("dir_op".into(), Value::Bool(false));
+        let p2 = Params {
+            cmd: "mv".to_string(),
+            a: a2,
+        };
+        assert!(!same_path(&p2, "s3://b/pre", "s3://b/pre/"));
     }
 }

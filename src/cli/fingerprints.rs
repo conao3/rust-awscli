@@ -146,7 +146,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "appstream",
-        "f98e0459c560275b93e0019112d786d3069dbee83e8a4a761353ad40a4e53d16",
+        "50bda4c0a423a1a457b9174c756b3e30aae6e143e36e39647d75756f25341499",
     ),
     (
         "appsync",
@@ -373,6 +373,14 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
         "5af8cd13b750df29a5a0fa5f052910796634dff58acb4c31a15c296b9a1c7fb9",
     ),
     (
+        "coda",
+        "4bf569b17930daccaf14bf0534a3c6d46b096365dab92425f646e55b3fb86df6",
+    ),
+    (
+        "coda-access",
+        "e0459fc0328a0d48d6991b4d9cb84f4d1a4a4317ff11412e2041065f22748b77",
+    ),
+    (
         "codeartifact",
         "e0ca335aa72dce13981d8b2ffd0585a8a00bd630e1a967074a21bc3afbfe8af4",
     ),
@@ -446,7 +454,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "connect",
-        "ab16554d59d29f25899cb2175ad81e7340325491c4fe858aee2d987205ab5d18",
+        "d6cf4f2737199f0a516468d0ab958a6440082296529fc506456c72be36f7cc15",
     ),
     (
         "connect-contact-lens",
@@ -550,7 +558,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "devops-agent",
-        "c4b91629d698e6c9358d086f3bd11ac3dcbf2e51607f5a9331ecf1b221a72842",
+        "ad0f206555a181108cc41026171c7c5b17d146129dda0c338c9b4c179675e3d6",
     ),
     (
         "devops-guru",
@@ -1054,7 +1062,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "marketplace-discovery",
-        "4f54fada2848110a081ed136158dc839403accd116b25bfeef6fc21a1f131d86",
+        "f33a597a9119b7c1ca74be752b2af2994aae9f8f0fe2ad76800c5f6b3814b137",
     ),
     (
         "marketplace-entitlement",
@@ -1374,7 +1382,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "rds",
-        "aff9f39d2d249f91a6dc0c212f05643f517b913a3b145d4b75055cf592903e03",
+        "d8dbe45d5e8335b18d90b612b31f001746e2dca5340974e39db5321358cdbfeb",
     ),
     (
         "rds-data",
@@ -1558,7 +1566,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "securityhub",
-        "d8bebd1287c6a2879181d3b2d6dba1b4adf091f1aacff14b2bffabb889f0bb1c",
+        "393fb2c9113de7993c57c07241b5d3993edb5c74ab814bcd5126e3bbc882b0cd",
     ),
     (
         "securitylake",

@@ -150,7 +150,7 @@ fn format_response(
         Format::Text => format_text_response(response, query, buf)?,
         Format::Off => {
             if let Response::Lazy(l) = response {
-                l.collect()?;
+                l.drain()?;
             }
         }
     }
@@ -161,7 +161,7 @@ fn full(response: Response<'_>) -> Result<Value> {
     Ok(match response {
         Response::Single(v) => v,
         Response::Paginated(p) => p.full_result,
-        Response::Lazy(l) => l.collect()?.full_result,
+        Response::Lazy(l) => l.into_full_result()?,
     })
 }
 

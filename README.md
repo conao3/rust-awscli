@@ -155,6 +155,9 @@ $ nix develop
 $ make check
 ```
 
+The pagination integration tests run the compiled CLI against a loopback fixture
+with signing disabled. They do not use AWS credentials or contact AWS endpoints.
+
 ### Differential testing
 
 `awsr-difftest` (`difftest/`) runs `awsr` and the reference CLI on the same command line against a stub endpoint. The stub answers with responses generated from the operation's output shape. `awsr-difftest` then compares stdout, stderr, the exit code, the streaming output file, and the recorded requests.

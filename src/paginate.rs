@@ -445,25 +445,6 @@ fn path_set(
     }
 }
 
-/// Python `int(s)` for a decimal string.
-fn py_int(s: &str) -> Option<i64> {
-    let t = s.trim();
-    let (neg, digits) = match t.strip_prefix('-') {
-        Some(d) => (true, d),
-        None => (false, t.strip_prefix('+').unwrap_or(t)),
-    };
-    if digits.is_empty()
-        || digits.starts_with('_')
-        || digits.ends_with('_')
-        || digits.contains("__")
-        || !digits.chars().all(|c| c.is_ascii_digit() || c == '_')
-    {
-        return None;
-    }
-    let n: i64 = digits.replace('_', "").parse().ok()?;
-    Some(if neg { -n } else { n })
-}
-
 fn as_str_or_list(v: Option<&Node>) -> Vec<String> {
     let Some(v) = v else {
         return Vec::new();
@@ -498,11 +479,11 @@ pub struct PageIterator {
     started: bool,
     done: bool,
     first_request: bool,
-    total_items: i64,
+    total_items: i128,
     starting_truncation: Value,
     next_token: Map,
     previous_next_token: Option<Map>,
-    pending: Option<(Value, i64)>,
+    pending: Option<(Result<Map>, i64)>,
 }
 
 impl PageIterator {
@@ -648,10 +629,10 @@ impl PageIterator {
     /// `_convert_deprecated_starting_token`.
     fn parse_starting_token_deprecated(&self, token: &str) -> Result<(Map, Value)> {
         let mut parts: Vec<String> = token.split("___").map(str::to_string).collect();
-        let mut index = 0;
+        let mut index = BigInt::from(0);
         if parts.len() == self.input_token.len() + 1 {
             let last = parts.pop().unwrap();
-            match py_int(&last) {
+            match crate::cli::pynum::py_int(&last) {
                 Some(i) => index = i,
                 None => parts = vec![token.to_string()],
             }
@@ -673,7 +654,7 @@ impl PageIterator {
             values.push(Value::Null);
         }
         let map = self.input_token.iter().cloned().zip(values).collect();
-        Ok((map, Value::int(index)))
+        Ok((map, Value::Int(index)))
     }
 
     /// `_inject_token_into_kwargs`.
@@ -748,20 +729,22 @@ impl PageIterator {
     }
 
     /// `_truncate_response`.
-    fn truncate_response(&mut self, parsed: &mut Value, truncate_amount: i64) -> Result<()> {
+    fn truncate_response(&mut self, parsed: &mut Value, amount_to_keep: i128) -> Result<()> {
         let primary = self.primary_result_key()?;
         let source = primary.source.clone();
         let mut original = primary.search(parsed)?;
         if original == Value::Null {
             original = Value::List(Vec::new());
         }
-        let amount_to_keep = py_len(&original)? - truncate_amount;
-        let truncated = py_slice(&original, None, Some(amount_to_keep))?;
+        // Python keeps the exact integer in the resume token even when the
+        // slice clamps it to the start of the sequence.
+        let amount_to_keep = Value::Int(BigInt::from(amount_to_keep));
+        let truncated = py_slice(&original, None, slice_index(&amount_to_keep)?)?;
         let map = parsed
             .as_map_mut()
             .ok_or_else(|| internal("response is not a dict"))?;
         jmes::set_value_from_jmespath(map, &source, truncated).map_err(internal)?;
-        let amount = py_add(&Value::int(amount_to_keep), &self.starting_truncation)?;
+        let amount = py_add(&amount_to_keep, &self.starting_truncation)?;
         let mut next_token = self.next_token.clone();
         next_token.insert("boto_truncate_amount".into(), amount);
         self.next_token = next_token.clone();
@@ -805,15 +788,15 @@ impl PageIterator {
             }
             self.primary_result_key()?;
             self.inject_starting_params()?;
-        } else if let Some((parsed, num)) = self.pending.take() {
-            self.total_items += num;
-            let next_token = self.get_next_token(&parsed)?;
+        } else if let Some((next_token, num)) = self.pending.take() {
+            self.total_items += i128::from(num);
+            let next_token = next_token?;
             self.next_token = next_token.clone();
             if next_token.values().all(|t| *t == Value::Null) {
                 self.done = true;
                 return Ok(None);
             }
-            if self.max_items == Some(self.total_items) {
+            if self.max_items.map(i128::from) == Some(self.total_items) {
                 self.done = true;
                 self.set_resume_token(&next_token)?;
                 return Ok(None);
@@ -868,16 +851,18 @@ impl PageIterator {
             current = Value::List(Vec::new());
         }
         let num = py_len(&current)?;
-        let truncate_amount = match self.max_items {
-            Some(max) => self.total_items + num - max,
-            None => 0,
-        };
-        if truncate_amount > 0 {
-            self.truncate_response(&mut parsed, truncate_amount)?;
-            self.done = true;
-            return Ok(Some(parsed));
+        if let Some(max) = self.max_items {
+            let remaining = i128::from(max) - self.total_items;
+            if remaining < i128::from(num) {
+                self.truncate_response(&mut parsed, remaining)?;
+                self.done = true;
+                return Ok(Some(parsed));
+            }
         }
-        self.pending = Some((parsed.clone(), num));
+        // Keep only the continuation data, rather than cloning the page.
+        // Report a token-expression error on the next pull, after the page
+        // has already been yielded as in PageIterator.__iter__.
+        self.pending = Some((self.get_next_token(&parsed), num));
         Ok(Some(parsed))
     }
 
@@ -885,50 +870,81 @@ impl PageIterator {
     pub fn build_full_result(&self, pages: &[Value]) -> Result<Value> {
         let mut complete = Map::new();
         for page in pages {
-            for expr in self.result_keys.iter().flatten() {
-                let result_value = expr.search(page)?;
-                if result_value == Value::Null {
+            self.aggregate_page(&mut complete, page)?;
+        }
+        Ok(self.finish_full_result(complete))
+    }
+
+    /// `PageIterator.build_full_result` accumulates each page before asking
+    /// for the next one and extends existing lists in place.
+    fn aggregate_page(&self, complete: &mut Map, page: &Value) -> Result<()> {
+        for expr in self.result_keys.iter().flatten() {
+            let result_value = expr.search(page)?;
+            if result_value == Value::Null {
+                continue;
+            }
+            if let Some(fields) = &expr.fields {
+                if let Some(existing) = field_at_mut(complete, fields)
+                    && *existing != Value::Null
+                {
+                    merge_result_value(existing, result_value)?;
                     continue;
                 }
-                let existing = expr.search(&Value::Map(complete.clone()))?;
-                if existing == Value::Null {
-                    jmes::set_value_from_jmespath(&mut complete, &expr.source, result_value)
-                        .map_err(internal)?;
-                    continue;
-                }
-                match &result_value {
-                    Value::List(items) => match existing {
-                        Value::List(mut l) => {
-                            l.extend(items.iter().cloned());
-                            jmes::set_value_from_jmespath(
-                                &mut complete,
-                                &expr.source,
-                                Value::List(l),
-                            )
-                            .map_err(internal)?;
-                        }
-                        other => {
-                            return Err(internal(format!(
-                                "'{}' object has no attribute 'extend'",
-                                type_name(&other)
-                            )));
-                        }
-                    },
-                    Value::Int(_) | Value::Float(_) | Value::Str(_) | Value::Bool(_) => {
-                        let sum = py_add(&existing, &result_value)?;
-                        jmes::set_value_from_jmespath(&mut complete, &expr.source, sum)
+            } else {
+                // Only named paths occur in the vendored result keys. Keep
+                // the general expression behavior for other paginator models.
+                let mut existing = expr.search(&Value::Map(complete.clone()))?;
+                if existing != Value::Null {
+                    if merge_result_value(&mut existing, result_value)? {
+                        jmes::set_value_from_jmespath(complete, &expr.source, existing)
                             .map_err(internal)?;
                     }
-                    _ => {}
+                    continue;
                 }
             }
+            jmes::set_value_from_jmespath(complete, &expr.source, result_value)
+                .map_err(internal)?;
         }
+        Ok(())
+    }
+
+    fn finish_full_result(&self, mut complete: Map) -> Value {
         merge_dicts(&mut complete, &self.non_aggregate_part);
         if let Some(token) = &self.resume_token {
             complete.insert("NextToken".into(), Value::str(token.clone()));
         }
-        Ok(Value::Map(complete))
+        Value::Map(complete)
     }
+}
+
+fn field_at_mut<'a>(map: &'a mut Map, fields: &[String]) -> Option<&'a mut Value> {
+    let (field, rest) = fields.split_first()?;
+    let value = map.get_mut(field)?;
+    if rest.is_empty() {
+        Some(value)
+    } else {
+        field_at_mut(value.as_map_mut()?, rest)
+    }
+}
+
+/// Merge a non-null result and report whether the aggregate changed.
+fn merge_result_value(existing: &mut Value, result_value: Value) -> Result<bool> {
+    match result_value {
+        Value::List(items) => match existing {
+            Value::List(list) => list.extend(items),
+            other => {
+                return Err(internal(format!(
+                    "'{}' object has no attribute 'extend'",
+                    type_name(other)
+                )));
+            }
+        },
+        Value::Int(_) | Value::Float(_) | Value::Str(_) | Value::Bool(_) => {
+            *existing = py_add(existing, &result_value)?;
+        }
+        _ => return Ok(false),
+    }
+    Ok(true)
 }
 
 /// botocore `utils.merge_dicts(dict1, dict2)`.
@@ -967,10 +983,12 @@ pub fn paginate(
 ) -> Result<PaginatedResponse> {
     let mut it = PageIterator::new(paginator, params, config, limit_key_type)?;
     let mut pages = Vec::new();
+    let mut complete = Map::new();
     while let Some(page) = it.next_page(call)? {
+        it.aggregate_page(&mut complete, &page)?;
         pages.push(page);
     }
-    let full_result = it.build_full_result(&pages)?;
+    let full_result = it.finish_full_result(complete);
     Ok(PaginatedResponse {
         result_keys: it.result_keys(),
         non_aggregate_part: it.non_aggregate_part.clone(),
@@ -992,13 +1010,30 @@ impl LazyPages<'_> {
         self.iterator.next_page(&mut *self.call)
     }
 
-    /// Consume every remaining page (`build_full_result`).
+    /// Aggregate each remaining page without keeping the page history.
+    pub fn into_full_result(mut self) -> Result<Value> {
+        let mut complete = Map::new();
+        while let Some(page) = self.next_page()? {
+            self.iterator.aggregate_page(&mut complete, &page)?;
+        }
+        Ok(self.iterator.finish_full_result(complete))
+    }
+
+    /// Visit every remaining page without aggregating or retaining any.
+    pub fn drain(mut self) -> Result<()> {
+        while self.next_page()?.is_some() {}
+        Ok(())
+    }
+
+    /// Consume every remaining page, keeping both the pages and their aggregate.
     pub fn collect(mut self) -> Result<PaginatedResponse> {
         let mut pages = Vec::new();
+        let mut complete = Map::new();
         while let Some(page) = self.next_page()? {
+            self.iterator.aggregate_page(&mut complete, &page)?;
             pages.push(page);
         }
-        let full_result = self.iterator.build_full_result(&pages)?;
+        let full_result = self.iterator.finish_full_result(complete);
         Ok(PaginatedResponse {
             result_keys: self.iterator.result_keys(),
             non_aggregate_part: self.iterator.non_aggregate_part.clone(),
@@ -1111,6 +1146,49 @@ mod tests {
                 show(&dec(&sc["full_result"])),
                 "{name}: full result"
             );
+        }
+    }
+
+    #[test]
+    fn buffered_aggregation_stops_before_fetching_another_page_on_error() {
+        for aggregate in [true, false] {
+            let paginator = Node::leak(&serde_json::json!({
+                "input_token": "NextToken",
+                "output_token": "NextToken",
+                "result_key": ["Items", "Extra"],
+            }))
+            .as_object()
+            .unwrap();
+            let mut scripted = [
+                r#"{"Items":[1],"Extra":1,"NextToken":"one"}"#,
+                r#"{"Items":[2],"Extra":[2],"NextToken":"two"}"#,
+                r#"{"Items":[3]}"#,
+            ]
+            .into_iter();
+            let mut calls = 0;
+            let pages = LazyPages {
+                iterator: PageIterator::new(
+                    paginator,
+                    &Value::map(),
+                    &PaginationConfig::default(),
+                    None,
+                )
+                .unwrap(),
+                call: Box::new(|_| {
+                    calls += 1;
+                    Ok(Value::parse_json(scripted.next().expect("scripted page"))?)
+                }),
+            };
+            if aggregate {
+                assert_eq!(
+                    pages.into_full_result().unwrap_err().to_string(),
+                    "'int' object has no attribute 'extend'"
+                );
+                assert_eq!(calls, 2);
+            } else {
+                pages.drain().unwrap();
+                assert_eq!(calls, 3);
+            }
         }
     }
 

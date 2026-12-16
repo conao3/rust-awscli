@@ -618,7 +618,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "ec2",
-        "2717a21fb5ad65b2b01bc00b24182ec767414fad2e3d99d046dc9f0ec2a6537f",
+        "1c46e5edc71195a6c33b2afdb5312c327e7036acf37fb68aa0bb761b408b5282",
     ),
     (
         "ec2-instance-connect",
@@ -962,7 +962,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "lambda",
-        "3ac5182b468d2162278a3fea8abf07dfee3e00ae8b8f1e5725bb8c2b055348d5",
+        "aa3364687367034b2f0e6fcefee3cdde9895b84f6fc6877d5e1d851e19883701",
     ),
     (
         "lambda-core",
@@ -1018,7 +1018,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "logs",
-        "3d08ef0a5a3057ec65033cbaa82cfc71f17819f5d54a2c3d64008d2f4cac404e",
+        "14252c3fc5ef850c300b8a40d373ea3295c043dfa1552d7dba04f65658400460",
     ),
     (
         "lookoutequipment",
@@ -1598,7 +1598,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "sesv2",
-        "a697ed5f8fe7cda7ce1c291b9dc799ddc2f1bd723a9b988901f63a7480e4caec",
+        "e31a0d85dcebe47d4d0d170848058d4765ce3a42804402eefbe3fc66c581cd9e",
     ),
     (
         "shield",

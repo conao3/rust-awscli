@@ -12,6 +12,31 @@ use crate::output::{table, text, yaml};
 use crate::pyfmt;
 use crate::value::{Map, Value};
 
+#[cfg(test)]
+thread_local! {
+    static STDOUT_IS_TTY: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+fn stdout_is_terminal() -> bool {
+    #[cfg(test)]
+    if let Some(tty) = STDOUT_IS_TTY.get() {
+        return tty;
+    }
+    std::io::stdout().is_terminal()
+}
+
+#[cfg(test)]
+pub(super) fn with_stdout_tty<T>(tty: bool, f: impl FnOnce() -> T) -> T {
+    struct Reset(Option<bool>);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            STDOUT_IS_TTY.set(self.0);
+        }
+    }
+    let _reset = Reset(STDOUT_IS_TTY.replace(Some(tty)));
+    f()
+}
+
 /// `awscli/argparser.py` `USAGE`.
 pub(crate) const USAGE: &str = "awsr [options] <command> <subcommand> [<subcommand> ...] [parameters]\nTo see help text, you can run:\n\n  awsr help\n  awsr <command> help\n  awsr <command> <subcommand> help\n";
 
@@ -98,7 +123,7 @@ fn param_validation(message: &str, format: &str, color: &str) -> String {
             let colorized = match color {
                 "on" => true,
                 "off" => false,
-                _ => std::io::stdout().is_terminal(),
+                _ => stdout_is_terminal(),
             };
             let styler = if colorized {
                 crate::output::colorama::init();
@@ -132,5 +157,17 @@ mod tests {
             param_validation("bad", "json", "auto"),
             "{\n    \"Code\": \"ParamValidation\",\n    \"Message\": \"bad\"\n}\n"
         );
+    }
+
+    #[test]
+    fn table_auto_color_follows_stdout_tty() {
+        crate::output::colorama::reset();
+        let plain = with_stdout_tty(false, || param_validation("bad", "table", "auto"));
+        assert_eq!(plain, param_validation("bad", "table", "off"));
+        assert!(!plain.contains('\x1b'));
+        let colorized = with_stdout_tty(true, || param_validation("bad", "table", "auto"));
+        assert_eq!(colorized, param_validation("bad", "table", "on"));
+        assert!(colorized.contains("\x1b[1m\x1b[34mParamValidation\x1b[0m"));
+        crate::output::colorama::reset();
     }
 }

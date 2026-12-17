@@ -120,11 +120,13 @@ fn run(golden: &Golden, dir: &str) -> (i32, String, String, Option<String>) {
             config.insert("cli_error_format".to_string(), v.to_string());
         }
     }
-    let (result, warnings) = capture_warnings(|| {
-        parse_globals_with_config(&args, &config).and_then(|(g, rest)| {
-            let cmd = parse_command(&rest, &g, &config)?;
-            client_call(&cmd, &config).map_err(|fail| super::render_fail(fail, &g, &config))?;
-            Ok(cmd)
+    let (result, warnings) = super::render::with_stdout_tty(false, || {
+        capture_warnings(|| {
+            parse_globals_with_config(&args, &config).and_then(|(g, rest)| {
+                let cmd = parse_command(&rest, &g, &config)?;
+                client_call(&cmd, &config).map_err(|fail| super::render_fail(fail, &g, &config))?;
+                Ok(cmd)
+            })
         })
     });
     let mut stderr = warnings.concat();

@@ -146,22 +146,6 @@ fn run(golden: &Golden, dir: &str) -> (i32, String, String, Option<String>) {
     }
 }
 
-/// Goldens that depend on work outside this module: the message of a
-/// `--query` compile error comes from `crate::jmes`, and the `Expires`
-/// member of `s3.PutObject` is a timestamp only after
-/// `service-2.sdk-extras.json` is merged into the embedded model.
-const PENDING: &[&[&str]] = &[
-    &["--query", "a[", "sts", "get-caller-identity"],
-    &["s3api", "put-object", "--generate-cli-skeleton"],
-    &[
-        "s3api",
-        "put-object",
-        "--generate-cli-skeleton",
-        "--bucket",
-        "b",
-    ],
-];
-
 #[test]
 fn command_lines_match_the_reference() {
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -173,9 +157,6 @@ fn command_lines_match_the_reference() {
     let dir = dir.to_str().expect("utf-8 path").to_string();
     let mut failures = Vec::new();
     for golden in GOLDENS {
-        if PENDING.contains(&golden.args) {
-            continue;
-        }
         let (rc, stdout, stderr, rec) = run(golden, &dir);
         let expected_stdout = if golden.stdout.starts_with("aws-cli/") {
             "<version>".to_string()

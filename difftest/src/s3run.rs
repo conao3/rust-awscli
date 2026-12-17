@@ -105,11 +105,57 @@ fn presign_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new("(X-Amz-Date|X-Amz-Signature)=[0-9A-Za-z]+").unwrap())
 }
 
+fn uses_inline_progress(args: &[String]) -> bool {
+    args.first().is_some_and(|arg| arg == "s3")
+        && args
+            .get(1)
+            .is_some_and(|arg| matches!(arg.as_str(), "cp" | "mv" | "rm" | "sync"))
+        && !args.iter().skip(2).any(|arg| {
+            matches!(
+                arg.as_str(),
+                "-" | "--dryrun"
+                    | "--no-progress"
+                    | "--only-show-errors"
+                    | "--progress-multiline"
+                    | "--quiet"
+            )
+        })
+}
+
+/// In awscli/customizations/s3/results.py, the last Success can print (or
+/// rate-limit) a fresh inline progress update if it arrives before
+/// FinalTotalSubmissionsResult. The latter then clears it with spaces and a
+/// newline. That erase operation is not part of the transfer output.
+fn strip_final_progress_clear(text: &str) -> &str {
+    let Some((_, last)) = text
+        .strip_suffix('\n')
+        .and_then(|body| body.rsplit_once(['\r', '\n']))
+    else {
+        return text;
+    };
+    if !last.is_empty()
+        && last.bytes().all(|b| b == b' ')
+        && text
+            .split_inclusive(['\r', '\n'])
+            .any(|line| line.starts_with("Completed ") && line.ends_with('\r'))
+    {
+        &text[..text.len() - last.len() - 1]
+    } else {
+        text
+    }
+}
+
 /// Mask the per-run parts of the output: the case directory, the progress
 /// lines (they carry the transfer speed) with the padding they leave, and
 /// the time-dependent parts of presigned URLs.
-fn normalize(bytes: &[u8], dir: &Path) -> String {
-    let text = String::from_utf8_lossy(bytes).into_owned();
+fn normalize(bytes: &[u8], dir: &Path, inline_progress: bool) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    // Do this before padding removal turns the erase operation into a blank line.
+    let text = if inline_progress {
+        strip_final_progress_clear(&text)
+    } else {
+        &text
+    };
     let text = text.replace(&dir.display().to_string(), "<DIR>");
     let text = progress_re().replace_all(&text, "");
     let text = trailing_re().replace_all(&text, "$1");
@@ -297,8 +343,8 @@ pub async fn run_side(bin: &Path, sc: &Scenario, stub: &S3Stub, base: &Path) -> 
     let mut requests: Vec<String> = stub.take_log().iter().map(render).collect();
     requests.sort();
     let side = Side {
-        stdout: normalize(&stdout, &dir),
-        stderr: normalize(&stderr, &dir),
+        stdout: normalize(&stdout, &dir, uses_inline_progress(&sc.args)),
+        stderr: normalize(&stderr, &dir, false),
         code,
         requests,
         s3: stub.dump(),
@@ -369,4 +415,102 @@ pub fn report(sc: &Scenario, a: &Side, diffs: &[(String, String)]) -> String {
         let _ = writeln!(s, "== reference requests\n{}", a.requests.join("---\n"));
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Side, compare, normalize, uses_inline_progress};
+    use std::path::Path;
+
+    const PROGRESS: &str =
+        "Completed 1 Byte/~1 Byte (0 Bytes/s) with ~1 file(s) remaining (calculating...)\r";
+    const DONE: &str = "download: s3://src/a.txt to a.txt";
+    const ZERO_REMAINING: &str =
+        "Completed 1 Byte/~1 Byte (0 Bytes/s) with ~0 file(s) remaining (calculating...)\r";
+
+    #[test]
+    fn normalizes_both_final_total_orderings() {
+        let early = format!("{PROGRESS}{DONE}  \n");
+        let late = format!("{PROGRESS}{DONE}  \n{ZERO_REMAINING}     \n");
+        // When progress is rate-limited the clear may follow a success line,
+        // because the newer progress message was never actually written.
+        let throttled = format!("{PROGRESS}{DONE}  \n     \n");
+        for transcript in [&early, &late, &throttled] {
+            assert_eq!(
+                normalize(transcript.as_bytes(), Path::new("/case"), true),
+                format!("{DONE}\n")
+            );
+        }
+
+        let side = |stdout: &str, inline_progress| Side {
+            stdout: normalize(stdout.as_bytes(), Path::new("/case"), inline_progress),
+            stderr: String::new(),
+            code: Some(0),
+            requests: vec![],
+            s3: String::new(),
+            local: String::new(),
+        };
+        // Transfer lines can also arrive in either order. The prose
+        // comparison alone cannot accept both differences at once.
+        let other = "download: s3://src/b.txt to b.txt";
+        let early = format!("{PROGRESS}{DONE}  \n{other}\n");
+        let late = format!("{PROGRESS}{other}  \n{DONE}\n{ZERO_REMAINING}     \n");
+        assert!(!compare(&side(&early, false), &side(&late, false), true).is_empty());
+        assert!(compare(&side(&early, true), &side(&late, true), true).is_empty());
+    }
+
+    #[test]
+    fn preserves_blank_lines_that_are_not_a_final_progress_clear() {
+        let dir = Path::new("/case");
+        for (transcript, inline_progress, expected) in [
+            (format!("{DONE}\n     \n"), true, format!("{DONE}\n\n")),
+            (format!("{PROGRESS}{DONE}\n\n"), true, format!("{DONE}\n\n")),
+            (
+                format!("{PROGRESS}{DONE}\n     \nmore\n"),
+                true,
+                format!("{DONE}\n\nmore\n"),
+            ),
+            (
+                format!("{PROGRESS}{DONE}\n     \n     \n"),
+                true,
+                format!("{DONE}\n\n"),
+            ),
+            (
+                format!("{PROGRESS}{DONE}\n \t\n"),
+                true,
+                format!("{DONE}\n \t\n"),
+            ),
+            (
+                format!("{PROGRESS}{DONE}\n     \n"),
+                false,
+                format!("{DONE}\n\n"),
+            ),
+        ] {
+            assert_eq!(
+                normalize(transcript.as_bytes(), dir, inline_progress),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn enables_clear_normalization_only_for_inline_transfers() {
+        for (command, expected) in [
+            ("s3 sync s3://src out", true),
+            ("s3 cp s3://src/ out --recursive", true),
+            ("s3 cp s3://src/a.txt out --progress-frequency 5", true),
+            ("s3 cp s3://src/a.txt -", false),
+            ("s3 cp - s3://dst/a.txt", false),
+            ("s3 cp s3://src/a.txt out --no-progress", false),
+            ("s3 cp s3://src/a.txt out --only-show-errors", false),
+            ("s3 cp s3://src/a.txt out --progress-multiline", false),
+            ("s3 cp s3://src/a.txt out --quiet", false),
+            ("s3 cp s3://src/a.txt out --dryrun", false),
+            ("s3 ls", false),
+            ("s3 presign s3://src/a.txt", false),
+        ] {
+            let args: Vec<String> = command.split_whitespace().map(str::to_string).collect();
+            assert_eq!(uses_inline_progress(&args), expected, "{command}");
+        }
+    }
 }

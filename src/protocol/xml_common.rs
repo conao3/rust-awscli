@@ -10,9 +10,11 @@ use std::fmt::Write as _;
 use anyhow::{Result, anyhow, bail};
 use indexmap::IndexMap;
 use num_bigint::BigInt;
+use quick_xml::errors::{IllFormedError, SyntaxError};
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 
+use crate::history::xmlrole::{Tok, scan_end_tag, scan_ref, scan_start_tag};
 use crate::model::{ServiceModel, Shape};
 use crate::protocol::common::b64decode;
 use crate::protocol::timestamp::{self, WireTimestamp};
@@ -456,15 +458,21 @@ struct Frame {
 
 fn position(text: &str, offset: usize) -> (usize, usize) {
     let offset = offset.min(text.len());
-    let before = &text.as_bytes()[..offset];
-    let line = before.iter().filter(|b| **b == b'\n').count() + 1;
-    let line_start = before
-        .iter()
-        .rposition(|b| *b == b'\n')
-        .map_or(0, |p| p + 1);
-    let column = String::from_utf8_lossy(&before[line_start..])
-        .chars()
-        .count();
+    let before = String::from_utf8_lossy(&text.as_bytes()[..offset]);
+    let (mut line, mut column) = (1, 0);
+    let mut chars = before.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\r' | '\n' => {
+                if c == '\r' && chars.peek() == Some(&'\n') {
+                    chars.next();
+                }
+                line += 1;
+                column = 0;
+            }
+            _ => column += 1,
+        }
+    }
     (line, column)
 }
 
@@ -472,12 +480,124 @@ fn normalize_eol(s: &str) -> String {
     s.replace("\r\n", "\n").replace('\r', "\n")
 }
 
-fn check_chars(s: &str) -> bool {
-    s.chars().all(|c| {
-        !((c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r'))
-            && c != '\u{fffe}'
-            && c != '\u{ffff}'
-    })
+fn invalid_char(s: &str) -> Option<usize> {
+    s.char_indices()
+        .find(|&(_, c)| {
+            ((c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r'))
+                || matches!(c, '\u{fffe}' | '\u{ffff}')
+        })
+        .map(|(i, _)| i)
+}
+
+const INVALID_XML_TOKEN: &str = "not well-formed (invalid token)";
+
+/// Scan an isolated token with the existing Expat-compatible tokenizer and
+/// convert its character index back to a byte offset in the original input.
+fn scan_xml_token(
+    token: &str,
+    skip: usize,
+    scan: fn(&[char], usize) -> (Tok, usize),
+) -> (Tok, usize) {
+    let chars: Vec<_> = token.chars().collect();
+    let (kind, pos) = scan(&chars, skip);
+    let byte = token
+        .char_indices()
+        .nth(pos)
+        .map_or(token.len(), |(i, _)| i);
+    (kind, byte)
+}
+
+/// Translate quick-xml's token-level errors into ElementTree/Expat diagnostics.
+fn xml_read_error(
+    error: quick_xml::Error,
+    doc: &str,
+    start: usize,
+    end: usize,
+    in_root: bool,
+    after_root: bool,
+) -> (&'static str, usize) {
+    use quick_xml::Error::{IllFormed, Syntax};
+
+    let outside_root = if after_root {
+        "junk after document element"
+    } else {
+        "syntax error"
+    };
+    let token = &doc[start..end];
+    let scan = |scan, skip| {
+        let (kind, at) = scan_xml_token(token, skip, scan);
+        (kind, start + at)
+    };
+    match error {
+        IllFormed(IllFormedError::UnmatchedEndTag(_)) => (INVALID_XML_TOKEN, start + 1),
+        IllFormed(IllFormedError::MismatchedEndTag { .. }) => {
+            // quick-xml reports the '<' and compares even lexically invalid names.
+            // Expat first scans the end tag, then points at the name after '</'.
+            match scan(scan_end_tag, 2) {
+                (Tok::Invalid, at) => (INVALID_XML_TOKEN, at),
+                _ => ("mismatched tag", start + 2),
+            }
+        }
+        Syntax(
+            SyntaxError::UnclosedTag
+            | SyntaxError::UnclosedSingleQuotedAttributeValue
+            | SyntaxError::UnclosedDoubleQuotedAttributeValue,
+        ) => {
+            let (kind, at) = if token.starts_with("</") {
+                if !in_root {
+                    return (INVALID_XML_TOKEN, start + 1);
+                }
+                scan(scan_end_tag, 2)
+            } else {
+                scan(scan_start_tag, 1)
+            };
+            match kind {
+                Tok::Invalid => (INVALID_XML_TOKEN, at),
+                _ => ("unclosed token", start),
+            }
+        }
+        Syntax(SyntaxError::UnclosedCData) if token.starts_with("<![CDATA[") => {
+            if !in_root {
+                return (outside_root, start);
+            }
+            let start_data = start + "<![CDATA[".len();
+            let data = &doc[start_data..end];
+            if let Some(at) = invalid_char(data) {
+                return (INVALID_XML_TOKEN, start_data + at);
+            }
+            // Expat leaves a final CR or up to two final ']' pending for more input.
+            let pending = if data.ends_with('\r') {
+                1
+            } else {
+                data.bytes()
+                    .rev()
+                    .take(2)
+                    .take_while(|&b| b == b']')
+                    .count()
+            };
+            ("unclosed CDATA section", end - pending)
+        }
+        Syntax(
+            SyntaxError::UnclosedComment
+            | SyntaxError::UnclosedCData
+            | SyntaxError::UnclosedDoctype
+            | SyntaxError::UnclosedPI
+            | SyntaxError::UnclosedXmlDecl,
+        ) => ("unclosed token", start),
+        Syntax(SyntaxError::InvalidBangMarkup) if in_root && doc[start..].starts_with("<!") => {
+            if doc.len() == start + 2 {
+                ("unclosed token", start)
+            } else {
+                (INVALID_XML_TOKEN, start + 2)
+            }
+        }
+        IllFormed(IllFormedError::UnclosedReference) if in_root => match scan(scan_ref, 1) {
+            (Tok::Invalid, at) => (INVALID_XML_TOKEN, at),
+            _ if end < doc.len() => (INVALID_XML_TOKEN, end),
+            _ => ("unclosed token", start),
+        },
+        _ => (INVALID_XML_TOKEN, start),
+    }
 }
 
 fn resolve_entity(name: &str) -> std::result::Result<String, &'static str> {
@@ -565,7 +685,7 @@ pub(crate) fn parse_xml(body: &[u8]) -> std::result::Result<Element, ResponsePar
 }
 
 pub(crate) fn parse_xml_inner(body: &[u8]) -> std::result::Result<Element, String> {
-    let fail = |msg: &str, text: &str, offset: usize| {
+    let fail_at = |msg: &str, text: &str, offset: usize| {
         let (line, column) = position(text, offset);
         format!("{msg}: line {line}, column {column}")
     };
@@ -573,12 +693,24 @@ pub(crate) fn parse_xml_inner(body: &[u8]) -> std::result::Result<Element, Strin
         Ok(t) => t,
         Err(e) => {
             let valid = std::str::from_utf8(&body[..e.valid_up_to()]).unwrap_or_default();
-            return Err(fail("not well-formed (invalid token)", valid, valid.len()));
+            let msg = if e.error_len().is_none() {
+                if valid.is_empty() {
+                    "unclosed token"
+                } else {
+                    "partial character"
+                }
+            } else {
+                INVALID_XML_TOKEN
+            };
+            return Err(fail_at(msg, valid, valid.len()));
         }
     };
-    let bom = if text.starts_with('\u{feff}') { 3 } else { 0 };
-    let doc = &text[bom..];
-    let mut reader = Reader::from_str(doc);
+    let doc = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let bom = text.len() - doc.len();
+    // quick-xml consumes the BOM without including it in its byte offsets,
+    // whereas Expat counts it as one character in the reported column.
+    let fail = |msg: &str, offset: usize| fail_at(msg, text, bom + offset);
+    let mut reader = Reader::from_str(text);
     {
         let config = reader.config_mut();
         config.trim_text(false);
@@ -589,21 +721,25 @@ pub(crate) fn parse_xml_inner(body: &[u8]) -> std::result::Result<Element, Strin
     let mut root: Option<Element> = None;
     loop {
         let start = reader.buffer_position() as usize;
+        let in_root = !stack.is_empty();
         let event = match reader.read_event() {
             Ok(e) => e,
-            Err(quick_xml::Error::IllFormed(
-                quick_xml::errors::IllFormedError::MismatchedEndTag { .. },
-            )) => return Err(fail("mismatched tag", doc, start)),
-            Err(_) => {
-                let pos = reader.error_position() as usize;
-                return Err(fail("not well-formed (invalid token)", doc, pos));
+            Err(error) => {
+                let (msg, at) = xml_read_error(
+                    error,
+                    doc,
+                    reader.error_position() as usize,
+                    reader.buffer_position() as usize,
+                    in_root,
+                    root.is_some(),
+                );
+                return Err(fail(msg, at));
             }
         };
-        let in_root = !stack.is_empty();
         match event {
             Event::Start(e) | Event::Empty(e) if root.is_some() => {
                 let _ = e;
-                return Err(fail("junk after document element", doc, start));
+                return Err(fail("junk after document element", start));
             }
             Event::Start(ref e) | Event::Empty(ref e) => {
                 let is_empty = matches!(event, Event::Empty(_));
@@ -611,11 +747,10 @@ pub(crate) fn parse_xml_inner(body: &[u8]) -> std::result::Result<Element, Strin
                 let mut scope = Vec::new();
                 let mut raw_attrs = Vec::new();
                 for attr in e.attributes() {
-                    let attr =
-                        attr.map_err(|_| fail("not well-formed (invalid token)", doc, start))?;
+                    let attr = attr.map_err(|_| fail("not well-formed (invalid token)", start))?;
                     let key: String = AsRef::<str>::as_ref(&attr.key).to_string();
                     let raw: &str = &attr.value;
-                    let value = attr_value(raw).map_err(|m| fail(m, doc, start))?;
+                    let value = attr_value(raw).map_err(|m| fail(m, start))?;
                     if key == "xmlns" {
                         scope.push((String::new(), value));
                     } else if let Some(prefix) = key.strip_prefix("xmlns:") {
@@ -628,7 +763,7 @@ pub(crate) fn parse_xml_inner(body: &[u8]) -> std::result::Result<Element, Strin
                     match qname.split_once(':') {
                         Some((prefix, local)) => {
                             let uri = lookup_ns(&stack, &scope, prefix)
-                                .ok_or_else(|| fail("unbound prefix", doc, start))?;
+                                .ok_or_else(|| fail("unbound prefix", start))?;
                             Ok(qualify(Some(uri), local))
                         }
                         None if is_attr => Ok(qname.to_string()),
@@ -640,7 +775,7 @@ pub(crate) fn parse_xml_inner(body: &[u8]) -> std::result::Result<Element, Strin
                 for (k, v) in raw_attrs {
                     let k = resolve(&k, true)?;
                     if attrib.iter().any(|(ek, _)| *ek == k) {
-                        return Err(fail("duplicate attribute", doc, start));
+                        return Err(fail("duplicate attribute", start));
                     }
                     attrib.push((k, v));
                 }
@@ -671,28 +806,44 @@ pub(crate) fn parse_xml_inner(body: &[u8]) -> std::result::Result<Element, Strin
             }
             Event::Text(t) => {
                 let raw: &str = AsRef::<str>::as_ref(&t);
-                if !check_chars(raw) {
-                    return Err(fail("not well-formed (invalid token)", doc, start));
+                if let Some(at) = invalid_char(raw) {
+                    return Err(fail(INVALID_XML_TOKEN, start + at));
                 }
                 if in_root {
                     let frame = stack.last_mut().expect("in root");
                     if !frame.has_child {
                         frame.text.push_str(&normalize_eol(raw));
                     }
-                } else if !raw.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r')) {
+                } else if let Some(at) = raw
+                    .bytes()
+                    .position(|b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r'))
+                {
                     let msg = if root.is_some() {
                         "junk after document element"
                     } else {
                         "syntax error"
                     };
-                    return Err(fail(msg, doc, start));
+                    let msg = if raw[at..].starts_with('\u{feff}') {
+                        INVALID_XML_TOKEN
+                    } else {
+                        msg
+                    };
+                    return Err(fail(msg, start + at));
                 }
             }
             Event::CData(t) => {
                 if !in_root {
-                    return Err(fail("syntax error", doc, start));
+                    let msg = if root.is_some() {
+                        "junk after document element"
+                    } else {
+                        "syntax error"
+                    };
+                    return Err(fail(msg, start));
                 }
                 let raw: &str = AsRef::<str>::as_ref(&t);
+                if let Some(at) = invalid_char(raw) {
+                    return Err(fail(INVALID_XML_TOKEN, start + "<![CDATA[".len() + at));
+                }
                 let frame = stack.last_mut().expect("in root");
                 if !frame.has_child {
                     frame.text.push_str(&normalize_eol(raw));
@@ -700,10 +851,16 @@ pub(crate) fn parse_xml_inner(body: &[u8]) -> std::result::Result<Element, Strin
             }
             Event::GeneralRef(r) => {
                 if !in_root {
-                    return Err(fail("syntax error", doc, start));
+                    return Err(fail(INVALID_XML_TOKEN, start));
                 }
                 let name: &str = AsRef::<str>::as_ref(&r);
-                let value = resolve_entity(name).map_err(|m| fail(m, doc, start))?;
+                let value = resolve_entity(name).map_err(|msg| {
+                    let token = &doc[start..reader.buffer_position() as usize];
+                    match scan_xml_token(token, 1, scan_ref) {
+                        (Tok::Invalid, at) => fail(INVALID_XML_TOKEN, start + at),
+                        _ => fail(msg, start),
+                    }
+                })?;
                 let frame = stack.last_mut().expect("in root");
                 if !frame.has_child {
                     frame.text.push_str(&value);
@@ -712,7 +869,10 @@ pub(crate) fn parse_xml_inner(body: &[u8]) -> std::result::Result<Element, Strin
             Event::Comment(_) | Event::PI(_) | Event::Decl(_) | Event::DocType(_) => {}
             Event::Eof => {
                 if !stack.is_empty() || root.is_none() {
-                    return Err(fail("no element found", doc, doc.len()));
+                    // In element content Expat leaves a terminal CR pending
+                    // for a possible LF, so the error stays before that CR.
+                    let end = doc.len() - usize::from(in_root && doc.ends_with('\r'));
+                    return Err(fail("no element found", end));
                 }
                 return Ok(root.expect("root"));
             }
@@ -2053,6 +2213,156 @@ w"><b>1 &lt; 2<![CDATA[&]]></b><c/><d>x<e/>tail</d></a>"#,
             e.0,
             "Unable to parse response (no element found: line 1, column 0), invalid XML received. Further retries may succeed:\nb''"
         );
+    }
+
+    #[test]
+    fn xml_mismatched_tag_positions_match_expat() {
+        // Expected strings from Python xml.etree.ElementTree.fromstring(bytes).
+        let cases = [
+            ("<outer><inner></outer>", "line 1, column 16"),
+            (
+                "<root>\n\n\n\n\n\n\n\n\n    <child>\n    </root>",
+                "line 11, column 6",
+            ),
+            ("<root>  </wrong   >", "line 1, column 10"),
+            ("<root>\t</wrong\n\r\n\t >", "line 1, column 9"),
+            ("<r>é日🦉</x>", "line 1, column 8"),
+            ("<r>\t</x>", "line 1, column 6"),
+            ("<r>\r\n \t</x>", "line 2, column 4"),
+            ("<r>\r \t</x>", "line 2, column 4"),
+            ("\u{feff}<r></x>", "line 1, column 6"),
+            ("\u{feff}<r>\n</x>", "line 2, column 2"),
+            ("<r></日>", "line 1, column 5"),
+            ("<r>é&amp;</x>", "line 1, column 11"),
+            (
+                "<r xmlns:p='urn:a' xmlns:q='urn:a'><p:b></q:b>",
+                "line 1, column 42",
+            ),
+        ];
+        for (body, position) in cases {
+            assert_eq!(
+                parse_xml_inner(body.as_bytes()).unwrap_err(),
+                format!("mismatched tag: {position}"),
+                "{body:?}"
+            );
+        }
+        assert!(parse_xml_inner(b"<r></r\r\n \t>").is_ok());
+        let err = parse_xml(b"<r></x>").unwrap_err();
+        assert_eq!(
+            err.0,
+            "Unable to parse response (mismatched tag: line 1, column 5), invalid XML received. Further retries may succeed:\nb'<r></x>'"
+        );
+    }
+
+    #[test]
+    fn xml_unclosed_token_and_eof_positions_match_expat() {
+        // The distinction is between EOF *inside a token* and EOF after a
+        // complete token while there are still elements left to close.
+        let cases = [
+            ("<r>", "no element found: line 1, column 3"),
+            ("<r>é🦉", "no element found: line 1, column 5"),
+            ("<r>\r", "no element found: line 1, column 3"),
+            ("<r>\r\n", "no element found: line 2, column 0"),
+            ("<r>\r\r", "no element found: line 2, column 0"),
+            ("\r\n\r", "no element found: line 3, column 0"),
+            ("\u{feff}", "no element found: line 1, column 1"),
+            ("\u{feff}<r>", "no element found: line 1, column 4"),
+            ("<r></r", "unclosed token: line 1, column 3"),
+            ("<r>\r<", "unclosed token: line 2, column 0"),
+            ("<r>\r\n</", "unclosed token: line 2, column 0"),
+            ("<r><e attr=\"x\"", "unclosed token: line 1, column 3"),
+            ("<r><e attr=\"x", "unclosed token: line 1, column 3"),
+            ("<r><!-- incomplete", "unclosed token: line 1, column 3"),
+            ("<r><?pi", "unclosed token: line 1, column 3"),
+            ("<r><!", "unclosed token: line 1, column 3"),
+            ("<r>&no", "unclosed token: line 1, column 3"),
+            (
+                "<r><![CDATA[abc",
+                "unclosed CDATA section: line 1, column 15",
+            ),
+            (
+                "<r><![CDATA[abc]]",
+                "unclosed CDATA section: line 1, column 15",
+            ),
+            (
+                "<r><![CDATA[abc\r\n",
+                "unclosed CDATA section: line 2, column 0",
+            ),
+        ];
+        for (body, error) in cases {
+            assert_eq!(
+                parse_xml_inner(body.as_bytes()).unwrap_err(),
+                error,
+                "{body:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn xml_invalid_tokens_are_not_reported_as_tag_mismatches() {
+        let cases = [
+            ("<r></ x>", 1, 5),
+            ("<r></\t x>", 1, 5),
+            ("<r></>", 1, 5),
+            ("<r><!XXX>", 1, 5),
+            ("<r></1>", 1, 5),
+            ("<r></1", 1, 5),
+            ("<r></x extra>", 1, 7),
+            ("<r></x extra", 1, 7),
+            ("<r></r extra>", 1, 7),
+            ("<r></x/>", 1, 6),
+            ("<r></x[>", 1, 6),
+            ("<r>&no<", 1, 6),
+            ("<r>&ab!;</r>", 1, 6),
+            ("<r>&1;</r>", 1, 4),
+            ("<r></日\r\n extra>", 2, 1),
+            ("<r></r\u{a0}>", 1, 6),
+            ("<r></🦉>", 1, 5),
+            ("</r>", 1, 1),
+            ("<r/></extra>", 1, 5),
+            ("<r>é日\u{1}x</r>", 1, 5),
+            ("<r>\r<![CDATA[é日\u{1}x]]></r>", 2, 11),
+            ("\u{feff}\u{feff}<r></s>", 1, 1),
+        ];
+        for (body, line, column) in cases {
+            assert_eq!(
+                parse_xml_inner(body.as_bytes()).unwrap_err(),
+                format!("not well-formed (invalid token): line {line}, column {column}"),
+                "{body:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn xml_error_locations_after_whitespace_match_expat() {
+        for (body, error) in [
+            (" \tgarbage", "syntax error: line 1, column 2"),
+            (
+                "<r/>\r\n  garbage",
+                "junk after document element: line 2, column 2",
+            ),
+            ("<r>\r  &unknown;</r>", "undefined entity: line 2, column 2"),
+        ] {
+            assert_eq!(
+                parse_xml_inner(body.as_bytes()).unwrap_err(),
+                error,
+                "{body:?}"
+            );
+        }
+        for (body, error) in [
+            (&b"<r>\xc3"[..], "partial character: line 1, column 3"),
+            (&b"\xef\xbb"[..], "unclosed token: line 1, column 0"),
+            (
+                &b"\xef\xbb\xbf\xff"[..],
+                "not well-formed (invalid token): line 1, column 1",
+            ),
+            (
+                &b"<r>\r\xff"[..],
+                "not well-formed (invalid token): line 2, column 0",
+            ),
+        ] {
+            assert_eq!(parse_xml_inner(body).unwrap_err(), error, "{body:?}");
+        }
     }
 
     #[test]

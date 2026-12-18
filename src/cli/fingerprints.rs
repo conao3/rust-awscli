@@ -470,7 +470,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "connectcases",
-        "956e3ee4376b053b3d3172f29141d7a427258067907ad52a06a6f508883134c1",
+        "89ce8022a9f4468d5818ed55a7dffb28eb4822fd01f01a638cda66f1efd84ef4",
     ),
     (
         "connecthealth",
@@ -802,7 +802,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "iam-toolbox",
-        "0243ea2f7b678acb3f168acc46ba82a7fbc4b14faa3dcd42e95222ba607b959d",
+        "2997de3c55b9ef831e1160d189268b745abd7489bcc797754cbd68b4b7ed3397",
     ),
     (
         "identitystore",
@@ -1834,7 +1834,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "deploy",
-        "a0f5b992056bc4af9d27a9cfc7f7eb40ded6d93921c49f8f9ce226d49319e233",
+        "50fb7488c18de50636d5ee1e2663fcc4b34fc21c4487d94fbfe60bad157aeb21",
     ),
     (
         "configservice",

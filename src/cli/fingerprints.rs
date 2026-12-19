@@ -374,7 +374,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "coda",
-        "4bf569b17930daccaf14bf0534a3c6d46b096365dab92425f646e55b3fb86df6",
+        "f9965280eb300223b527c9ea4d3730343d4a758776e80f2d28e3544f536ac215",
     ),
     (
         "coda-access",

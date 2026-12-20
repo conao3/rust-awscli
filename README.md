@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="awsr" width="100%">
+  <img src="docs/assets/banner.png" alt="awscli" width="100%">
 </p>
 
 <p align="center">

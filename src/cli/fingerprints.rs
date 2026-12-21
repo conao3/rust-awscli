@@ -1566,7 +1566,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "securityhub",
-        "393fb2c9113de7993c57c07241b5d3993edb5c74ab814bcd5126e3bbc882b0cd",
+        "30e535a2ee2afcfde5da8ea83a333d212d958c716b9e78990a63bac4a66d061b",
     ),
     (
         "securitylake",
@@ -1810,7 +1810,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "workspaces",
-        "947693eb5b96e45ffaa9b34824857dcd21dce33b2f73aac059203bdd03dc813c",
+        "c0833d739437b6814322cb4981c8be2e46addcb6d94bb4c330485e092ddb96c4",
     ),
     (
         "workspaces-instances",

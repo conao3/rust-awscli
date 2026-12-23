@@ -1,12 +1,43 @@
 //! Command lines compared with the reference AWS CLI (`goldens.rs`).
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::goldens::{FIXTURES, GOLDENS};
 use super::{Command, Fail, capture_warnings, parse_command, parse_globals_with_config, validate};
 use crate::handlers;
 use crate::model::ServiceModel;
 use crate::value::Value;
+
+/// The failures `check` reports for `items`, in order, with the items
+/// spread over the available cores.
+pub(super) fn failures<T: Sync>(
+    items: &[T],
+    check: impl Fn(&T) -> Option<String> + Sync,
+) -> Vec<String> {
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let mut failures: Vec<(usize, String)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    std::iter::from_fn(|| {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        items.get(i).map(|item| (i, check(item)))
+                    })
+                    .filter_map(|(i, failure)| Some((i, failure?)))
+                    .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().expect("worker"))
+            .collect()
+    });
+    failures.sort();
+    failures.into_iter().map(|(_, failure)| failure).collect()
+}
 
 pub(super) struct Golden {
     pub args: &'static [&'static str],
@@ -155,8 +186,7 @@ fn command_lines_match_the_reference() {
         std::fs::write(dir.join(name), data).expect("fixture");
     }
     let dir = dir.to_str().expect("utf-8 path").to_string();
-    let mut failures = Vec::new();
-    for golden in GOLDENS {
+    let failures = failures(GOLDENS, |golden| {
         let (rc, stdout, stderr, rec) = run(golden, &dir);
         let expected_stdout = if golden.stdout.starts_with("aws-cli/") {
             "<version>".to_string()
@@ -169,17 +199,17 @@ fn command_lines_match_the_reference() {
             serde_json::to_string(&v).expect("json")
         });
         let expected_stderr = golden.stderr.replace("@DIR@", &dir);
-        if rc != golden.rc
+        let differs = rc != golden.rc
             || stdout != expected_stdout
             || stderr != expected_stderr
-            || rec != expected_record
-        {
-            failures.push(format!(
+            || rec != expected_record;
+        differs.then(|| {
+            format!(
                 "{:?}\n  rc {} vs {}\n  stdout {:?}\n      vs {:?}\n  stderr {:?}\n      vs {:?}\n  record {:?}\n      vs {:?}",
                 golden.args, golden.rc, rc, expected_stdout, stdout, expected_stderr, stderr, expected_record, rec
-            ));
-        }
-    }
+            )
+        })
+    });
     assert!(
         failures.is_empty(),
         "{} failures:\n{}",

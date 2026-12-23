@@ -37,7 +37,7 @@ $ nix develop --command make check
 $ nix build
 ```
 
-`flake.nix` compiles the dependencies in a derivation of their own that depends only on the external crates, and builds `awsr` from the files listed in `awsrFiles`. A new kind of file that `src/` embeds is added to that list.
+`flake.nix` compiles the dependencies in a derivation of their own that depends only on the external crates, and builds `awsr` from the files listed in `awsrFiles`. A new kind of file that `src/` embeds is added to that list. The `CI` workflow runs `make check` and `nix build .#awsr-without-help-pages` in parallel jobs and caches the compiled dependencies of both.
 
 ## Release
 

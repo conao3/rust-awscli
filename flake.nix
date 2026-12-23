@@ -3,6 +3,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    crane.url = "github:ipetkov/crane";
     flake-parts.url = "github:hercules-ci/flake-parts";
     treefmt-nix.url = "github:numtide/treefmt-nix";
   };
@@ -52,41 +53,117 @@
             '';
             meta.platforms = [ "x86_64-linux" ];
           };
-          awsr = pkgs.rustPlatform.buildRustPackage {
-            pname = "awsr";
-            version = (lib.importTOML ./Cargo.toml).package.version;
-            src = lib.cleanSource ./.;
-            cargoLock.lockFile = ./Cargo.lock;
+          craneLib = inputs.crane.mkLib pkgs;
+          manifests = [
+            ./Cargo.toml
+            ./difftest/Cargo.toml
+            ./helpgen/Cargo.toml
+            ./models/Cargo.toml
+            ./models/services-a-l/Cargo.toml
+            ./models/services-m-z/Cargo.toml
+          ];
+          source =
+            files:
+            lib.fileset.toSource {
+              root = ./.;
+              fileset = lib.fileset.unions files;
+            };
+          awsrFiles = manifests ++ [
+            ./Cargo.lock
+            ./build.rs
+            ./models
+            (lib.fileset.fileFilter (
+              file:
+              lib.any file.hasExt [
+                "html"
+                "json"
+                "rs"
+              ]
+            ) ./src)
+          ];
+          commonArgs = {
+            strictDeps = true;
             doCheck = false;
-            dontCargoUseSystemLibs = true;
-            nativeBuildInputs = [ pkgs.groff ];
-            preBuild = ''
-              cargo build --release --frozen --target ${pkgs.stdenv.hostPlatform.rust.rustcTarget} -p awsr-helpgen
-              HOME=$TMPDIR target/${pkgs.stdenv.hostPlatform.rust.rustcTarget}/release/awsr-helpgen $TMPDIR/help-pages.bin
-              export AWSR_HELP_PAGES=$TMPDIR/help-pages.bin
-            '';
-            postInstall = ''
-              rm $out/bin/awsr-helpgen
-            '';
-            env = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            cargoVendorDir = craneLib.vendorCargoDeps { cargoLock = ./Cargo.lock; };
+            env = {
+              CARGO_BUILD_TARGET = pkgs.stdenv.hostPlatform.rust.rustcTarget;
+            }
+            // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
               RUSTFLAGS = "-C target-feature=+crt-static -L native=${pkgs.glibc.static}/lib";
             };
-            meta = {
-              description = "A fast, output-compatible Rust reimplementation of the AWS CLI v2";
-              homepage = "https://github.com/conao3/rust-awscli";
-              license = lib.licenses.asl20;
-              mainProgram = "awsr";
-              platforms = lib.platforms.unix;
-            };
           };
+          # The compiled dependencies. The versions of the workspace crates are
+          # left out of the manifests and the lock file, so a release or a new
+          # reference version reuses them.
+          cargoArtifacts =
+            let
+              lock = lib.importTOML ./Cargo.lock;
+              isWorkspaceCrate = package: !(package ? source);
+              workspaceCrates = map (package: package.name) (lib.filter isWorkspaceCrate lock.package);
+              isWorkspaceVersion =
+                path:
+                lib.last path == "version"
+                && (
+                  path == [
+                    "package"
+                    "version"
+                  ]
+                  || lib.elem (lib.last (lib.init path)) workspaceCrates
+                );
+            in
+            craneLib.buildDepsOnly (
+              commonArgs
+              // {
+                pname = "awsr";
+                version = "0.0.0";
+                dummySrc = craneLib.mkDummySrc {
+                  src = source (manifests ++ [ (lib.fileset.fileFilter (file: file.hasExt "rs") ./.) ]);
+                  cargoLock = craneLib.writeTOML "Cargo.lock" (
+                    lock
+                    // {
+                      package = map (
+                        package: package // lib.optionalAttrs (isWorkspaceCrate package) { version = "0.0.0"; }
+                      ) lock.package;
+                    }
+                  );
+                  cleanCargoTomlFilter = path: craneLib.filters.cargoTomlDefault path && !(isWorkspaceVersion path);
+                };
+                buildPhaseCargoCommand = "cargoWithProfile build --locked -p awsr";
+              }
+            );
+          helpgen = craneLib.buildPackage (
+            commonArgs
+            // {
+              inherit cargoArtifacts;
+              inherit (craneLib.crateNameFromCargoToml { cargoToml = ./helpgen/Cargo.toml; }) pname version;
+              src = source (awsrFiles ++ [ ./helpgen/src ]);
+              cargoExtraArgs = "--locked -p awsr-helpgen";
+            }
+          );
+          helpPages = pkgs.runCommand "awsr-help-pages.bin" { nativeBuildInputs = [ pkgs.groff ]; } ''
+            HOME=$TMPDIR ${helpgen}/bin/awsr-helpgen $out
+          '';
+          awsrWithoutHelpPages = craneLib.buildPackage (
+            commonArgs
+            // {
+              inherit cargoArtifacts;
+              inherit (craneLib.crateNameFromCargoToml { cargoToml = ./Cargo.toml; }) pname version;
+              src = source awsrFiles;
+              cargoExtraArgs = "--locked -p awsr";
+              meta = {
+                description = "A fast, output-compatible Rust reimplementation of the AWS CLI v2";
+                homepage = "https://github.com/conao3/rust-awscli";
+                license = lib.licenses.asl20;
+                mainProgram = "awsr";
+                platforms = lib.platforms.unix;
+              };
+            }
+          );
         in
         {
           packages = {
-            default = awsr;
-            awsr-without-help-pages = awsr.overrideAttrs {
-              preBuild = "";
-              postInstall = "";
-            };
+            default = awsrWithoutHelpPages.overrideAttrs { AWSR_HELP_PAGES = helpPages; };
+            awsr-without-help-pages = awsrWithoutHelpPages;
           }
           // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { awscli-reference = awscliReference; };
 

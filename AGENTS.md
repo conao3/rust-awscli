@@ -37,6 +37,8 @@ $ nix develop --command make check
 $ nix build
 ```
 
+`flake.nix` compiles the dependencies in a derivation of their own that depends only on the external crates, and builds `awsr` from the files listed in `awsrFiles`. A new kind of file that `src/` embeds is added to that list.
+
 ## Release
 
 Release from `master` with the `Release` workflow:

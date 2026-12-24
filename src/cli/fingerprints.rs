@@ -430,7 +430,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "cognito-idp",
-        "01f36f358cdadd83dda68d1ecb657624806e0665231a7f0b655a0d112f7ae715",
+        "32500e362752c1f87c117f0ce68969e4bdb3a53f55a61827855340211b6d05da",
     ),
     (
         "cognito-sync",
@@ -1110,7 +1110,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "mediatailor",
-        "16f7bc6dfb31fc094db6af7d6b5a3b369a31faeb630f706c50cb4ade0232283c",
+        "cecf59ed21730625b3dfc5e9149b15c4c61c5893d8dcb6dc7535398cbb886c6f",
     ),
     (
         "medical-imaging",

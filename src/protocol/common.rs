@@ -708,8 +708,6 @@ mod tests {
         assert_eq!(py_float(&Value::int(3)).unwrap(), Value::Float(3.0));
         assert!(matches!(py_float(&Value::str("NaN")).unwrap(), Value::Float(f) if f.is_nan()));
         assert!(py_float(&Value::str("abc")).is_err());
-        assert_eq!(b64decode("eyJhIjoxfQ==").unwrap(), br#"{"a":1}"#);
-        assert!(b64decode("YQ").is_err());
     }
 
     /// `base64.b64decode` of CPython 3.14 (hex of the bytes, or the
@@ -746,6 +744,7 @@ mod tests {
                 ),
             ),
             ("aGVs bG8", Err("Incorrect padding")),
+            ("aGVs\nbG8=", Ok("68656c6c6f")),
             ("!!aGk=", Ok("6869")),
             ("aGVsbA==", Ok("68656c6c")),
         ];

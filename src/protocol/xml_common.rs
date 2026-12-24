@@ -2164,15 +2164,6 @@ mod tests {
     }
 
     #[test]
-    fn b64decode_is_lenient_like_binascii() {
-        assert_eq!(b64decode("aGVsbG8=").unwrap(), b"hello");
-        assert_eq!(b64decode("aGVs\nbG8=").unwrap(), b"hello");
-        assert!(b64decode("aGVsbG8=junk").is_err());
-        assert!(b64decode("aGVsbG8").is_err());
-        assert!(b64decode("a").is_err());
-    }
-
-    #[test]
     fn parses_namespaces_like_elementtree() {
         let root = parse_xml(
             br#"<?xml version="1.0"?><a xmlns="urn:x" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="T" k="v&amp;

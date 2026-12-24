@@ -132,8 +132,31 @@ impl ServiceModel {
         })
     }
 
+    /// The model of `name` without the changes `build.rs` makes to it,
+    /// decoded once per process.
     #[cfg(test)]
     pub fn load_source(name: &str) -> ServiceModel {
+        use std::collections::HashMap;
+        use std::sync::{LazyLock, Mutex, OnceLock};
+
+        type Doc = &'static OnceLock<&'static Node>;
+        static DOCS: LazyLock<Mutex<HashMap<String, Doc>>> = LazyLock::new(Mutex::default);
+
+        let cell = *DOCS
+            .lock()
+            .unwrap()
+            .entry(name.to_string())
+            .or_insert_with(|| Box::leak(Box::default()));
+        let doc = *cell.get_or_init(|| Self::decode_source(name));
+        ServiceModel {
+            name: name.to_string(),
+            api_version: doc["api_version"].as_str().unwrap_or_default().to_string(),
+            doc,
+        }
+    }
+
+    #[cfg(test)]
+    fn decode_source(name: &str) -> &'static Node {
         let path = [awsr_models_services_a_l::DIR, awsr_models_services_m_z::DIR]
             .iter()
             .map(|dir| format!("{dir}/{name}.json.zst"))
@@ -141,11 +164,7 @@ impl ServiceModel {
             .unwrap();
         let raw = zstd::decode_all(std::fs::File::open(path).unwrap()).unwrap();
         let doc: serde_json::Value = serde_json::from_slice(&raw).unwrap();
-        ServiceModel {
-            name: name.to_string(),
-            api_version: doc["api_version"].as_str().unwrap_or_default().to_string(),
-            doc: Node::leak(&doc),
-        }
+        Node::leak(&doc)
     }
 
     /// A model with only `shapes` (the argument models

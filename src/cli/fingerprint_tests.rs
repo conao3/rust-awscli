@@ -8,6 +8,7 @@ use super::commands::{
     MainCommand, ServiceEntry, is_customized, main_commands, service_commands, waiter_commands,
 };
 use super::fingerprints::{FINGERPRINTS, MODEL_GAPS};
+use super::golden_tests::failures;
 use crate::model::ServiceModel;
 
 /// The sorted per-command fingerprints of one service.
@@ -57,20 +58,20 @@ fn service_fingerprints(cli: &str, service: &str) -> Vec<String> {
 
 #[test]
 fn argument_tables_match_the_reference() {
-    let mut failures = Vec::new();
-    let mut count = 0;
-    for command in main_commands() {
-        let MainCommand::Service(cli, service) = command else {
-            continue;
-        };
-        count += 1;
+    let services: Vec<_> = main_commands()
+        .filter_map(|command| match command {
+            MainCommand::Service(cli, service) => Some((cli, service)),
+            _ => None,
+        })
+        .collect();
+    let failures = failures(&services, |&(cli, service)| {
         let digest = hex::encode(Sha256::digest(service_fingerprints(cli, service).concat()));
         match FINGERPRINTS.iter().find(|(n, _)| *n == cli) {
-            Some((_, expected)) if *expected == digest => {}
-            _ => failures.push(cli),
+            Some((_, expected)) if *expected == digest => None,
+            _ => Some(cli.to_string()),
         }
-    }
-    assert_eq!(count, FINGERPRINTS.len());
+    });
+    assert_eq!(services.len(), FINGERPRINTS.len());
     assert!(failures.is_empty(), "argument tables differ: {failures:?}");
 }
 

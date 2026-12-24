@@ -26,7 +26,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "account",
-        "72619689c70f48a82020329a94b9a509f83119b7455fec8fd1e3885135889d19",
+        "37db3f6bd2262b12f1bbb65cab3f2405d78abd7ef53e778b0ba5a8358c6e18a8",
     ),
     (
         "account-access",
@@ -454,7 +454,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "connect",
-        "d6cf4f2737199f0a516468d0ab958a6440082296529fc506456c72be36f7cc15",
+        "02f9579ede43f281f516ff69612bce5a99edbd7b50dbbed07c6464ff82e5a876",
     ),
     (
         "connect-contact-lens",
@@ -602,7 +602,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "dsql",
-        "e7863c8c240d64d2b443de375fc3ddda18b2d0f7dc5c4d640e7c3ff0113285ff",
+        "6be79ca0bc38a8597afe7d8067a304e9579d183ec174142f0b755700e820fc86",
     ),
     (
         "dynamodb",

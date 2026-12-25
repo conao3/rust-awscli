@@ -1085,7 +1085,7 @@ async fn retrieve_container_credentials(
     }
 }
 
-fn ini_str(v: &IniValue) -> String {
+pub(super) fn ini_str(v: &IniValue) -> String {
     match v {
         IniValue::Str(s) => s.clone(),
         IniValue::Nested(m) => format!(
@@ -1372,6 +1372,15 @@ fn run_credential_process(
     let text = String::from_utf8_lossy(&output.stdout);
     let parsed =
         crate::cli::pyjson::loads(&text).map_err(|e| SessionError::new(ErrorKind::General, e))?;
+    if !matches!(parsed, Value::Map(_)) {
+        return Err(SessionError::new(
+            ErrorKind::General,
+            format!(
+                "'{}' object has no attribute 'get'",
+                crate::cli::shorthand::py_type_name(&parsed)
+            ),
+        ));
+    }
     let version = parsed.get("Version");
     // `version != 1` with Python equality (`True == 1 == 1.0`).
     let is_one = match version {

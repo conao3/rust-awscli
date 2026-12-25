@@ -612,9 +612,25 @@ impl HttpClient {
         msg.extend_from_slice(b"\r\n");
         msg.extend_from_slice(body);
 
-        if conn.get_mut().write_all(&msg).await.is_err() || conn.get_mut().flush().await.is_err() {
-            return Err(SendError::Stale);
-        }
+        let sent = match conn.get_mut().write_all(&msg).await {
+            Ok(()) => conn.get_mut().flush().await,
+            Err(e) => Err(e),
+        };
+        // `HTTPConnectionPool._make_request` (urllib3): a server may answer
+        // and close the connection before it has read the whole request, and
+        // the response is still readable.
+        let truncated = match sent {
+            Ok(()) => false,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset
+                ) =>
+            {
+                true
+            }
+            Err(_) => return Err(SendError::Stale),
+        };
         let read_timeout = self.config.read_timeout;
         let closed = || {
             SendError::Fatal(SessionError::new(
@@ -664,7 +680,8 @@ impl HttpClient {
             || status == 204
             || status == 304
             || (100..200).contains(&status);
-        let mut keep_alive = !get("connection").is_some_and(|c| c.eq_ignore_ascii_case("close"));
+        let mut keep_alive =
+            !truncated && !get("connection").is_some_and(|c| c.eq_ignore_ascii_case("close"));
         let mut resp_body = Vec::new();
         let body_err = |e: std::io::Error| {
             if e.kind() == std::io::ErrorKind::TimedOut {
@@ -685,24 +702,16 @@ impl HttpClient {
             } else if let Some(len) =
                 get("content-length").and_then(|l| l.trim().parse::<usize>().ok())
             {
-                resp_body.resize(len, 0);
-                let mut filled = 0;
-                while filled < len {
-                    let n = timed(read_timeout, conn.read(&mut resp_body[filled..]))
-                        .await
-                        .map_err(body_err)?;
-                    if n == 0 {
-                        // botocore's URLLib3Session.send enforces the length
-                        // for non-streaming responses, so a short read is retried.
-                        if !stream_output {
-                            return Err(closed());
-                        }
-                        resp_body.truncate(filled);
-                        keep_alive = false;
-                        break;
+                let n = read_up_to(&mut conn, &mut resp_body, len, read_timeout, feed)
+                    .await
+                    .map_err(body_err)?;
+                if n < len {
+                    // botocore's URLLib3Session.send enforces the length
+                    // for non-streaming responses, so a short read is retried.
+                    if !stream_output {
+                        return Err(closed());
                     }
-                    feed_sink(feed, &resp_body[filled..filled + n]);
-                    filled += n;
+                    keep_alive = false;
                 }
             } else {
                 keep_alive = false;
@@ -845,6 +854,34 @@ fn feed_sink(feed: bool, data: &[u8]) {
     }
 }
 
+/// The most memory reserved for a body on the word of its length alone.
+const MAX_RESERVE: usize = 16 * 1024 * 1024;
+
+/// Append up to `len` bytes to `out` and return how many came before the
+/// end of the stream. `timeout` bounds each read, as the socket timeout
+/// does in Python, not the whole body.
+async fn read_up_to(
+    conn: &mut Conn,
+    out: &mut Vec<u8>,
+    len: usize,
+    timeout: Option<Duration>,
+    feed: bool,
+) -> std::io::Result<usize> {
+    let mut limited = conn.take(len as u64);
+    out.reserve(len.min(MAX_RESERVE));
+    let mut read = 0;
+    while read < len {
+        let start = out.len();
+        let n = timed(timeout, limited.read_buf(out)).await?;
+        if n == 0 {
+            break;
+        }
+        feed_sink(feed, &out[start..]);
+        read += n;
+    }
+    Ok(read)
+}
+
 async fn read_chunked(
     conn: &mut Conn,
     out: &mut Vec<u8>,
@@ -872,10 +909,9 @@ async fn read_chunked(
                 }
             }
         }
-        let start = out.len();
-        out.resize(start + size, 0);
-        timed(timeout, conn.read_exact(&mut out[start..])).await?;
-        feed_sink(feed, &out[start..]);
+        if read_up_to(conn, out, size, timeout, feed).await? < size {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
         let mut crlf = Vec::new();
         timed(timeout, conn.read_until(b'\n', &mut crlf)).await?;
     }
@@ -969,6 +1005,150 @@ mod tests {
                 ("Transfer-Encoding".to_string(), "chunked".to_string()),
             ]
         );
+    }
+
+    /// A connection whose peer answered `response` and closed: writes fail
+    /// with `error` and the response is readable.
+    struct Answered {
+        response: std::io::Cursor<Vec<u8>>,
+        error: std::io::ErrorKind,
+    }
+
+    impl AsyncRead for Answered {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.response).poll_read(cx, buf)
+        }
+    }
+
+    impl AsyncWrite for Answered {
+        fn poll_write(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+            _: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            std::task::Poll::Ready(Err(self.error.into()))
+        }
+
+        fn poll_flush(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    fn plain_client() -> HttpClient {
+        HttpClient::new(HttpConfig {
+            verify: Verify::Default,
+            connect_timeout: Some(Duration::from_secs(5)),
+            read_timeout: Some(Duration::from_secs(5)),
+            env: HashMap::new(),
+            proxy_use_forwarding_for_https: false,
+        })
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn response_before_the_request_is_sent() {
+        const URL: &str = "http://example.com/k";
+        let parts = UrlParts::parse(URL).unwrap();
+        for error in [
+            std::io::ErrorKind::BrokenPipe,
+            std::io::ErrorKind::ConnectionReset,
+        ] {
+            let client = plain_client();
+            let exchange = |response: &[u8]| {
+                let io: Box<dyn Io> = Box::new(Answered {
+                    response: std::io::Cursor::new(response.to_vec()),
+                    error,
+                });
+                client.exchange(
+                    BufReader::new(io),
+                    "key",
+                    "PUT",
+                    URL,
+                    &parts,
+                    None,
+                    &[],
+                    b"body",
+                    false,
+                )
+            };
+            let Ok(response) =
+                exchange(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 6\r\n\r\ndenied").await
+            else {
+                panic!("the response was not read");
+            };
+            assert_eq!(
+                (response.status, response.body.as_slice()),
+                (403, &b"denied"[..])
+            );
+            assert!(client.pool.lock().unwrap().is_empty());
+            assert!(matches!(exchange(b"").await, Err(SendError::Stale)));
+        }
+    }
+
+    /// Serve `response` to one request and return what `send` gives.
+    async fn fetch(response: &'static [u8]) -> Result<HttpResponse, SessionError> {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut got = Vec::new();
+            while !got.ends_with(b"\r\n\r\n") {
+                assert_ne!(s.read_buf(&mut got).await.unwrap(), 0);
+            }
+            s.write_all(response).await.unwrap();
+        });
+        plain_client()
+            .send("GET", &format!("http://127.0.0.1:{port}/"), &[], b"")
+            .await
+    }
+
+    /// A length is not trusted for the allocation of the body.
+    #[tokio::test]
+    async fn truncated_bodies_of_huge_lengths() {
+        for response in [
+            &b"HTTP/1.1 200 OK\r\nContent-Length: 18446744073709551615\r\n\r\nabc"[..],
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\nabc",
+        ] {
+            assert_eq!(
+                fetch(response).await.unwrap_err().kind,
+                ErrorKind::ConnectionClosed
+            );
+        }
+    }
+
+    /// The read timeout bounds the wait for the next bytes, not the time a
+    /// chunk takes.
+    #[tokio::test(start_paused = true)]
+    async fn slow_chunk_within_the_read_timeout() {
+        let (client, mut server) = tokio::io::duplex(64);
+        tokio::spawn(async move {
+            server.write_all(b"4\r\n").await.unwrap();
+            for b in b"abcd" {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                server.write_all(&[*b]).await.unwrap();
+            }
+            server.write_all(b"\r\n0\r\n\r\n").await.unwrap();
+        });
+        let mut conn: Conn = BufReader::new(Box::new(client));
+        let mut body = Vec::new();
+        read_chunked(&mut conn, &mut body, Some(Duration::from_secs(5)), false)
+            .await
+            .unwrap();
+        assert_eq!(body, b"abcd");
     }
 
     #[tokio::test]

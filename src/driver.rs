@@ -82,11 +82,9 @@ pub fn run(args: Vec<String>) -> i32 {
     );
     crate::output::stdout::flush();
     if crate::output::colorama::initialized() && std::io::stdout().is_terminal() {
-        let mut stdout = std::io::stdout().lock();
-        let _ = stdout.write_all(b"\x1b[0m");
-        let _ = stdout.flush();
+        crate::output::stdout::write_flushed(b"\x1b[0m");
     }
-    match result {
+    let code = match result {
         Ok(code) => code,
         Err(e) => {
             let mut stderr = std::io::stderr().lock();
@@ -94,8 +92,22 @@ pub fn run(args: Vec<String>) -> i32 {
             let _ = stderr.flush();
             e.code as i32
         }
+    };
+    match crate::output::stdout::failure() {
+        Some(message) => {
+            let mut stderr = std::io::stderr().lock();
+            let _ = stderr.write_all(message.as_bytes());
+            let _ = stderr.flush();
+            FLUSH_FAILURE
+        }
+        None => code,
     }
 }
+
+/// The exit status of Python when it cannot flush `sys.stdout` as it
+/// exits (`Py_FinalizeEx` in `Modules/main.c`), whatever the command
+/// returned.
+const FLUSH_FAILURE: i32 = 120;
 
 pub(crate) struct Terminal {
     pub(crate) stdout_is_tty: bool,
@@ -269,6 +281,7 @@ fn run_inner(args: Vec<String>) -> Result<i32, CliError> {
     }
     let mut session = new_session(&globals)?;
     if !globals.version {
+        session.validate_timestamp_format()?;
         crate::history::attach(session.config(), rest.first().map(String::as_str));
     }
     crate::history::record("CLI_VERSION", Value::Str(version_string()), "CLI");
@@ -349,7 +362,7 @@ fn run_command(
     };
     match command {
         Command::Version => {
-            println!("{}", version_string());
+            crate::output::stdout::write(format!("{}\n", version_string()).as_bytes());
             Ok(ExitCode::Success)
         }
         Command::Print(text) => {
@@ -495,6 +508,7 @@ impl<'a> Caller<'a> {
                 ctx.session.resolve_credentials(client_region.as_deref()),
             )?;
         }
+        ctx.session.validate_client_config()?;
         let endpoint_url = match client.without_endpoint_url {
             true => None,
             false => ctx.globals.endpoint_url.clone(),
@@ -1039,8 +1053,8 @@ fn save_streaming_output(
         Value::Str(s) => s.into_bytes(),
         _ => Vec::new(),
     };
-    std::fs::write(outfile, bytes)?;
-    Ok(())
+    std::fs::write(outfile, bytes)
+        .map_err(|e| anyhow::anyhow!(cli::paramfile::os_error(&e, outfile)))
 }
 
 /// `CLIOperationCaller._display_response`.

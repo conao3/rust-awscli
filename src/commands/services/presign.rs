@@ -167,7 +167,7 @@ pub(crate) fn credentials(ctx: &Context, region: Option<&str>) -> Result<Credent
 pub(crate) fn region(ctx: &Context) -> Result<Option<String>, CliError> {
     ctx.session
         .client_settings()
-        .map(|s| s.region)
+        .and_then(|s| ctx.session.validate_client_config().map(|_| s.region))
         .map_err(|e| ctx.session_error(&e))
 }
 

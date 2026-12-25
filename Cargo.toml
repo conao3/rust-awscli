@@ -21,7 +21,6 @@ aws-sigv4 = { version = "1", features = ["sign-http", "sigv4a"] }
 aws-smithy-runtime-api = { version = "1", features = ["client"] }
 base64 = "0.23"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
-ciborium = "0.2"
 crc32c = "0.6"
 crc32fast = "1"
 crc64fast-nvme = "1"
@@ -51,7 +50,6 @@ uuid = { version = "1", features = ["v4"] }
 zstd = "0.14"
 unsafe-libyaml = "0.2"
 libc = "0.2"
-aws-runtime = "1"
 hmac = "0.13"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 rustls-native-certs = "0.8"

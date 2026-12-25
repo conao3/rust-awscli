@@ -385,7 +385,7 @@ fn cognito_context(
     globals.no_sign_request = true;
     globals.no_verify_ssl = false;
     globals.ca_bundle = ca_bundle.map(str::to_string);
-    let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let env = crate::config::process_env();
     let session =
         crate::session::Session::with_env(&globals, env).map_err(|e| ctx.session_error(&e))?;
     Ok(Context {

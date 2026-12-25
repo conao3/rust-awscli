@@ -56,6 +56,11 @@ fn universal_newlines(s: &str) -> String {
 
 /// `str(OSError)` for a failed `open()`.
 pub(crate) fn os_error(e: &std::io::Error, filename: &str) -> String {
+    format!("{}: {}", os_error_text(e), str_repr(filename))
+}
+
+/// `str(OSError)` without a file name.
+pub(crate) fn os_error_text(e: &std::io::Error) -> String {
     let (errno, text) = match e.kind() {
         ErrorKind::NotFound => (2, "No such file or directory".to_string()),
         ErrorKind::PermissionDenied => (13, "Permission denied".to_string()),
@@ -70,25 +75,13 @@ pub(crate) fn os_error(e: &std::io::Error, filename: &str) -> String {
             (e.raw_os_error().unwrap_or(0), text)
         }
     };
-    format!("[Errno {errno}] {text}: {}", str_repr(filename))
+    format!("[Errno {errno}] {text}")
 }
 
-/// `os.path.expanduser` for `~` and `~/...` (other users' homes are left
-/// unexpanded).
+/// `os.path.expanduser` with the process environment: `$HOME`, else the
+/// password database, for `~`, and the password database for `~user`.
 pub(crate) fn expanduser(path: &str) -> String {
-    if !path.starts_with('~') {
-        return path.to_string();
-    }
-    let i = path[1..].find('/').map_or(path.len(), |p| p + 1);
-    if i != 1 {
-        return path.to_string();
-    }
-    let Ok(home) = std::env::var("HOME") else {
-        return path.to_string();
-    };
-    let home = home.trim_end_matches('/');
-    let out = format!("{home}{}", &path[i..]);
-    if out.is_empty() { "/".to_string() } else { out }
+    crate::config::ini::expand_user(path, &|k| std::env::var(k).ok())
 }
 
 /// `os.path.expandvars` (POSIX): `$name` and `${name}` with set

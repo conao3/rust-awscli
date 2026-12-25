@@ -672,7 +672,11 @@ fn pagination_config(pc: &Map) -> Result<PaginationConfig, Fail> {
     };
     Ok(PaginationConfig {
         starting_token: pc.get("StartingToken").map(crate::pyfmt::py_str),
-        max_items: pc.get("MaxItems").map(int).transpose()?,
+        // No result has `i64::MAX` items, so a larger limit truncates nothing.
+        max_items: match pc.get("MaxItems").map(int_of).transpose() {
+            Ok(Some(Value::Int(i))) if i > i64::MAX.into() => Some(i64::MAX),
+            _ => pc.get("MaxItems").map(int).transpose()?,
+        },
         page_size: pc.get("PageSize").map(int).transpose()?,
     })
 }

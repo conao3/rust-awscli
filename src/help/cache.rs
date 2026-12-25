@@ -32,7 +32,8 @@ pub(super) fn path(req: &HelpRequest, device: &str, formatter: &str) -> Option<P
     key.push('\n');
     key.push_str(&identity(&super::render::find_on_path(formatter)?)?);
     key.push('\n');
-    let mut env: Vec<(String, String)> = std::env::vars()
+    let mut env: Vec<(String, String)> = crate::config::process_env()
+        .into_iter()
         .filter(|(k, _)| k.starts_with("GROFF") || k.starts_with("LC_") || k == "LANG")
         .collect();
     env.sort();

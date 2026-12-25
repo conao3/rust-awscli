@@ -376,3 +376,93 @@ async fn unsigned_request_has_no_auth_headers() {
     assert!(!lines.iter().any(|l| l.starts_with("Authorization")));
     assert!(!lines.iter().any(|l| l.starts_with("X-Amz-Date")));
 }
+
+fn session_with_config(config: &str, globals: GlobalArgs) -> Session {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config");
+    std::fs::write(&path, config).unwrap();
+    let env = HashMap::from([
+        ("AWS_CONFIG_FILE".into(), path.display().to_string()),
+        (
+            "AWS_SHARED_CREDENTIALS_FILE".into(),
+            "/nonexistent/credentials".into(),
+        ),
+    ]);
+    Session::with_env(&globals, env).unwrap()
+}
+
+/// Expected messages: stderr of the reference for `sts get-caller-identity`.
+#[test]
+fn client_config_errors() {
+    for (config, connect, read, expected) in [
+        (
+            "[default]\ns3 =\n  addressing_style = path\n",
+            "0",
+            "1",
+            None,
+        ),
+        (
+            "[default]\ns3 =\n  addressing_style = zz\n",
+            "-5",
+            "-1",
+            Some(
+                "S3 addressing style zz is invalid. Valid options are: 'auto', 'virtual', and 'path'",
+            ),
+        ),
+        (
+            "[default]\nsso_session = q\n",
+            "60",
+            "60",
+            Some(
+                "The profile \"default\" is configured to use the SSO token provider but the \"q\" sso_session configuration does not exist.",
+            ),
+        ),
+        (
+            "",
+            "-5",
+            "-1",
+            Some(
+                "Attempted to set connect timeout to -5, but the timeout cannot be set to a value less than or equal to 0.",
+            ),
+        ),
+        (
+            "",
+            "0",
+            "-1",
+            Some(
+                "Attempted to set read timeout to -1, but the timeout cannot be set to a value less than or equal to 0.",
+            ),
+        ),
+    ] {
+        let session = session_with_config(
+            config,
+            GlobalArgs {
+                cli_connect_timeout: Some(connect.into()),
+                cli_read_timeout: Some(read.into()),
+                ..Default::default()
+            },
+        );
+        let error = session.validate_client_config().err();
+        assert_eq!(error.map(|e| e.message).as_deref(), expected);
+    }
+}
+
+#[test]
+fn timestamp_format_errors() {
+    for (config, valid) in [
+        ("", true),
+        ("[default]\ncli_timestamp_format = wire\n", true),
+        ("[default]\ncli_timestamp_format = iso8601\n", true),
+        ("[default]\ncli_timestamp_format = zzz\n", false),
+    ] {
+        let result = session_with_config(config, GlobalArgs::default()).validate_timestamp_format();
+        assert_eq!(result.is_ok(), valid, "{config}");
+        if let Err(e) = result {
+            assert_eq!(e.exit_code() as i32, 253);
+            assert_eq!(
+                e.message,
+                "Unknown cli_timestamp_format value: zzz, valid values are \"wire\" or \"iso8601\""
+            );
+        }
+    }
+}

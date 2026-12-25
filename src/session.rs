@@ -257,7 +257,7 @@ impl Session {
     /// are loaded (`session-initialized`). Errors are `SessionError`s
     /// (convert with `to_cli_error` / downcast from `anyhow::Error`).
     pub fn new(globals: &GlobalArgs) -> Result<Session> {
-        Ok(Session::with_env(globals, std::env::vars().collect())?)
+        Ok(Session::with_env(globals, crate::config::process_env())?)
     }
 
     pub fn with_env(
@@ -410,6 +410,67 @@ impl Session {
             read_timeout,
             verify,
         })
+    }
+
+    /// The checks of the configuration that `session.create_client` makes
+    /// after it has loaded the credentials, whatever the service:
+    /// `SSOTokenProvider._load_sso_config` (`botocore/tokens.py`),
+    /// `Config._validate_s3_configuration` (`botocore/config.py`), and
+    /// `Timeout._validate_timeout` of the HTTP session (urllib3).
+    pub fn validate_client_config(&self) -> Result<(), SessionError> {
+        sso_token::validate_config(&self.config)?;
+        if let Some(style) = self.config.get("s3.addressing_style").ok().flatten()
+            && !matches!(style.as_str(), "virtual" | "auto" | "path")
+        {
+            return Err(SessionError::new(
+                ErrorKind::InvalidConfig,
+                format!(
+                    "S3 addressing style {style} is invalid. Valid options are: 'auto', 'virtual', and 'path'"
+                ),
+            ));
+        }
+        for (variable, name) in [
+            ("cli_connect_timeout", "connect"),
+            ("cli_read_timeout", "read"),
+        ] {
+            if let Some(v) = self.config.get(variable)? {
+                let n = error::py_int(&v)?;
+                if n < 0 {
+                    return Err(SessionError::new(
+                        ErrorKind::General,
+                        format!(
+                            "Attempted to set {name} timeout to {n}, but the timeout cannot be set to a value less than or equal to 0."
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// `add_timestamp_parser`
+    /// (`awscli/customizations/timestampformat.py`), which runs on
+    /// `session-initialized`: the default applies when the profile does
+    /// not exist.
+    pub fn validate_timestamp_format(&self) -> Result<(), SessionError> {
+        let Some(format) = self
+            .config
+            .scoped_config()
+            .ok()
+            .and_then(|c| c.get("cli_timestamp_format"))
+        else {
+            return Ok(());
+        };
+        if matches!(format.as_str(), Some("wire" | "iso8601")) {
+            return Ok(());
+        }
+        Err(SessionError::new(
+            ErrorKind::Configuration,
+            format!(
+                "Unknown cli_timestamp_format value: {}, valid values are \"wire\" or \"iso8601\"",
+                credentials::ini_str(format)
+            ),
+        ))
     }
 
     async fn http_client(

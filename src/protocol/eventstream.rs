@@ -150,7 +150,12 @@ impl Buffer {
         }
         checksum(&data[..payload_end], be32(crc_bytes))?;
         let headers = parse_headers(&data[PRELUDE_LENGTH..headers_end])?;
-        let payload = data[headers_end..payload_end].to_vec();
+        // The lengths of a message of only a prelude overlap: its slices
+        // are empty.
+        let payload = data
+            .get(headers_end..payload_end)
+            .unwrap_or_default()
+            .to_vec();
         self.data.drain(..total);
         self.prelude = None;
         Ok(Some(Message { headers, payload }))
@@ -561,6 +566,24 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    /// Expected values from `EventStreamBuffer.next`.
+    #[test]
+    fn message_of_only_a_prelude() {
+        for prelude in ["0000000c00000000a0d23268", "0000000c00000005d0b8c6e7"] {
+            let mut buffer = Buffer::new();
+            buffer.add_data(&hex::decode(prelude).unwrap());
+            buffer.add_data(b"rest");
+            let message = buffer.next_message().unwrap().unwrap();
+            assert!(message.headers.is_empty());
+            assert!(message.payload.is_empty());
+            assert_eq!(buffer.remaining(), 4);
+        }
+        assert_eq!(
+            decode_all(&hex::decode("00000000000000006522df69").unwrap()),
+            Err(DecodeError("unpack requires a buffer of 4 bytes".into()))
+        );
     }
 
     #[test]

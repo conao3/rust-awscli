@@ -396,6 +396,20 @@ pub fn ensure_boolean(value: &str) -> bool {
     value.to_lowercase() == "true"
 }
 
+/// The process environment (`os.environ`). A name or value that is not
+/// UTF-8 is kept with U+FFFD in place of the invalid bytes, so such a
+/// variable stays set.
+pub(crate) fn process_env() -> HashMap<String, String> {
+    std::env::vars_os()
+        .map(|(k, v)| {
+            (
+                k.to_string_lossy().into_owned(),
+                v.to_string_lossy().into_owned(),
+            )
+        })
+        .collect()
+}
+
 /// `os.path.expandvars` + `os.path.expanduser` with the process
 /// environment snapshot of a `Config`.
 fn env_lookup(env: &HashMap<String, String>) -> impl Fn(&str) -> Option<String> + '_ {
@@ -418,7 +432,7 @@ pub struct Config {
 impl Config {
     /// Build the configuration from the process environment.
     pub fn new(globals: &GlobalArgs) -> Result<Config, SessionError> {
-        Config::with_env(globals, std::env::vars().collect())
+        Config::with_env(globals, process_env())
     }
 
     /// Build the configuration from `env`. Loading the files fails with

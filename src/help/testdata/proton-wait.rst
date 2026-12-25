@@ -1,5 +1,5 @@
 .. meta::
-   :description: Use the AWS CLI 2.44.7 to run the proton wait command.
+   :description: Use the AWS CLI 2.44.8 to run the proton wait command.
 
 
 

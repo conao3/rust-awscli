@@ -136,6 +136,13 @@ fn token_provider_config(
     )))
 }
 
+/// `SSOTokenProvider._load_sso_config` for the session's profile, which
+/// `session.create_client` reaches through `get_auth_token`.
+pub(super) fn validate_config(config: &Config) -> Result<(), SessionError> {
+    let profile = config.profile().unwrap_or_else(|| "default".to_string());
+    token_provider_config(config, &profile).map(drop)
+}
+
 /// `SSOTokenProvider.load_token().get_frozen_token().token` for the
 /// profile; `Ok(None)` when the profile has no `sso_session`.
 pub async fn sso_bearer_token(

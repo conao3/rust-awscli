@@ -55,7 +55,7 @@ impl DataPlane {
 /// `AWS_BEARER_TOKEN_AGENT_REGISTRY` (when `token` is given), with
 /// `Config(auth_scheme_preference='httpBearerAuth')`.
 fn bearer_context(ctx: &Context, token: Option<&str>) -> Result<Context> {
-    let mut env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let mut env = crate::config::process_env();
     if let Some(t) = token {
         env.insert(TOKEN_ENV_VAR.to_string(), t.to_string());
     }

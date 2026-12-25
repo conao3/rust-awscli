@@ -354,7 +354,7 @@ pub(crate) fn urlopen(
         selector = format!("{selector}?{}", split.query);
     }
 
-    let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let env = crate::config::process_env();
     let proxy = crate::session::http::proxy_for(request.url, &env);
     let (connect_host, connect_port) = match &proxy {
         Some(p) => (p.host.clone(), p.port),

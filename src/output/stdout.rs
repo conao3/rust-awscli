@@ -11,12 +11,15 @@ const BUFFER_SIZE: usize = 8192;
 
 struct Buffered {
     pending: Vec<u8>,
+    /// The first error of a write or a flush.
+    error: Option<std::io::Error>,
 }
 
 impl Buffered {
     const fn new() -> Buffered {
         Buffered {
             pending: Vec::new(),
+            error: None,
         }
     }
 
@@ -28,17 +31,31 @@ impl Buffered {
     }
 
     fn flush(&mut self, sink: &mut dyn Write) {
-        let _ = sink.write_all(&self.pending);
-        let _ = sink.flush();
+        let written = sink.write_all(&self.pending).and_then(|_| sink.flush());
         self.pending.clear();
+        if let Err(e) = written {
+            self.error.get_or_insert(e);
+        }
+    }
+
+    fn failure(&self) -> Option<String> {
+        let e = self.error.as_ref()?;
+        let class = match e.kind() {
+            std::io::ErrorKind::BrokenPipe => "BrokenPipeError",
+            _ => "OSError",
+        };
+        Some(format!(
+            "Exception ignored while flushing sys.stdout:\n{class}: {}\n",
+            crate::cli::paramfile::os_error_text(e)
+        ))
     }
 }
 
 static STDOUT: Mutex<Buffered> = Mutex::new(Buffered::new());
 
-fn with_stdout(f: impl FnOnce(&mut Buffered, &mut dyn Write)) {
+fn with_stdout<T>(f: impl FnOnce(&mut Buffered, &mut dyn Write) -> T) -> T {
     let mut buffered = STDOUT.lock().unwrap_or_else(|e| e.into_inner());
-    f(&mut buffered, &mut std::io::stdout().lock());
+    f(&mut buffered, &mut std::io::stdout().lock())
 }
 
 /// `sys.stdout.write(text)`.
@@ -59,9 +76,49 @@ pub fn write_flushed(bytes: &[u8]) {
     });
 }
 
+/// What Python writes to stderr when the flush of `sys.stdout` at exit
+/// fails: `None` when everything written so far reached stdout.
+pub fn failure() -> Option<String> {
+    with_stdout(|b, _| b.failure())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Failing(i32);
+
+    impl Write for Failing {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::from_raw_os_error(self.0))
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Expected text: stderr of the reference with stdout at `/dev/full`
+    /// and at a pipe without a reader.
+    #[test]
+    fn write_errors_are_reported() {
+        for (errno, expected) in [
+            (libc::ENOSPC, "OSError: [Errno 28] No space left on device"),
+            (libc::EPIPE, "BrokenPipeError: [Errno 32] Broken pipe"),
+        ] {
+            let mut b = Buffered::new();
+            b.write(b"{}\n", false, &mut Failing(errno));
+            assert_eq!(b.failure(), None);
+            b.flush(&mut Failing(errno));
+            b.flush(&mut Vec::new());
+            assert_eq!(
+                b.failure(),
+                Some(format!(
+                    "Exception ignored while flushing sys.stdout:\n{expected}\n"
+                ))
+            );
+        }
+    }
 
     #[test]
     fn pipe_holds_text_until_flush() {

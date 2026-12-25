@@ -318,6 +318,7 @@ pub(crate) fn website(ctx: &Context, args: &Args) -> Result<ExitCode, S3Fail> {
 /// The builtins `Caller::new` computes for the S3 client.
 fn s3_builtins(ctx: &Context, model: &crate::model::ServiceModel) -> anyhow::Result<Builtins> {
     let settings = ctx.session.client_settings()?;
+    ctx.session.validate_client_config()?;
     let config = ctx.session.config();
     let s3_get = |key: &str| config.get(&format!("s3.{key}")).ok().flatten();
     let s3_bool = |key: &str| config.get_bool(&format!("s3.{key}")).ok().flatten();

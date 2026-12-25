@@ -239,7 +239,7 @@ pub(crate) fn sub_context(
     if region.is_some() {
         globals.region = region;
     }
-    let mut env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let mut env = crate::config::process_env();
     if let Some((access_key, secret_key, token)) = credentials {
         globals.profile = None;
         env.insert("AWS_ACCESS_KEY_ID".to_string(), access_key);

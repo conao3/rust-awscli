@@ -1,0 +1,180 @@
+[
+ {
+  "name": "unknown timestamp format",
+  "argv": [
+   "sts",
+   "get-caller-identity",
+   "--endpoint-url",
+   "{endpoint}"
+  ],
+  "files": {
+   "home/.aws/config": "[default]\ncli_timestamp_format = zzz\n"
+  }
+ },
+ {
+  "name": "unknown timestamp format before the command is parsed",
+  "argv": [
+   "sts",
+   "bogus"
+  ],
+  "files": {
+   "home/.aws/config": "[default]\ncli_timestamp_format = zzz\n"
+  }
+ },
+ {
+  "name": "unknown timestamp format of a command without a client",
+  "argv": [
+   "configure",
+   "list"
+  ],
+  "files": {
+   "home/.aws/config": "[default]\ncli_timestamp_format = zzz\n"
+  }
+ },
+ {
+  "name": "unknown s3 addressing style of another service",
+  "argv": [
+   "sts",
+   "get-caller-identity",
+   "--endpoint-url",
+   "{endpoint}"
+  ],
+  "files": {
+   "home/.aws/config": "[default]\ns3 =\n  addressing_style = zz\n"
+  }
+ },
+ {
+  "name": "unknown s3 addressing style",
+  "argv": [
+   "s3",
+   "presign",
+   "s3://b/k"
+  ],
+  "files": {
+   "home/.aws/config": "[default]\ns3 =\n  addressing_style = zz\n"
+  }
+ },
+ {
+  "name": "unknown s3 addressing style without a client",
+  "argv": [
+   "configure",
+   "list"
+  ],
+  "files": {
+   "home/.aws/config": "[default]\ns3 =\n  addressing_style = zz\n"
+  }
+ },
+ {
+  "name": "sso_session without its section",
+  "argv": [
+   "sts",
+   "get-caller-identity",
+   "--endpoint-url",
+   "{endpoint}"
+  ],
+  "files": {
+   "home/.aws/config": "[default]\nsso_session = q\n"
+  }
+ },
+ {
+  "name": "sso_session without its section and no signing",
+  "argv": [
+   "sts",
+   "get-caller-identity",
+   "--endpoint-url",
+   "{endpoint}",
+   "--no-sign-request"
+  ],
+  "files": {
+   "home/.aws/config": "[default]\nsso_session = q\n"
+  }
+ },
+ {
+  "name": "sso_session without a start url",
+  "argv": [
+   "sts",
+   "get-caller-identity",
+   "--endpoint-url",
+   "{endpoint}"
+  ],
+  "files": {
+   "home/.aws/config": "[default]\nsso_session = q\n[sso-session q]\nsso_region = us-east-1\n"
+  }
+ },
+ {
+  "name": "negative connect and read timeouts",
+  "argv": [
+   "sts",
+   "get-caller-identity",
+   "--endpoint-url",
+   "{endpoint}",
+   "--cli-connect-timeout",
+   "-5",
+   "--cli-read-timeout",
+   "-1"
+  ]
+ },
+ {
+  "name": "negative read timeout",
+  "argv": [
+   "sts",
+   "get-caller-identity",
+   "--endpoint-url",
+   "{endpoint}",
+   "--cli-read-timeout",
+   "-1"
+  ]
+ },
+ {
+  "name": "negative read timeout without a client",
+  "argv": [
+   "configure",
+   "list",
+   "--cli-read-timeout",
+   "-1"
+  ]
+ },
+ {
+  "name": "max items above the 64-bit range",
+  "argv": [
+   "dynamodb",
+   "list-tables",
+   "--endpoint-url",
+   "{endpoint}",
+   "--max-items",
+   "99999999999999999999999"
+  ],
+  "responses": [
+   {
+    "status": 200,
+    "headers": {
+     "Content-Type": "application/x-amz-json-1.0"
+    },
+    "body": "{\"TableNames\":[\"a\",\"b\"]}"
+   }
+  ]
+ },
+ {
+  "name": "streaming output to a missing directory",
+  "argv": [
+   "s3api",
+   "get-object",
+   "--bucket",
+   "b",
+   "--key",
+   "k",
+   "--endpoint-url",
+   "{endpoint}",
+   "missing/out"
+  ],
+  "responses": [
+   {
+    "status": 200,
+    "headers": {
+     "Content-Type": "binary/octet-stream"
+    },
+    "body": "x"
+   }
+  ]
+ }
+]

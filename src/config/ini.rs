@@ -120,7 +120,7 @@ fn expand_vars(path: &str, env: &dyn Fn(&str) -> Option<String>) -> String {
 
 /// `posixpath.expanduser` (only `~` and `~/...`, using `$HOME`; `~user`
 /// falls back to the password database).
-fn expand_user(path: &str, env: &dyn Fn(&str) -> Option<String>) -> String {
+pub(crate) fn expand_user(path: &str, env: &dyn Fn(&str) -> Option<String>) -> String {
     if !path.starts_with('~') {
         return path.to_string();
     }
@@ -605,6 +605,23 @@ mod tests {
         assert!(full.sso_sessions.contains_key("s"));
         assert!(full.services.contains_key("dev"));
         assert!(full.other.contains_key("preview"));
+    }
+
+    #[test]
+    fn expand_user_from_the_password_database() {
+        let text = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
+        let Some(home) = text
+            .lines()
+            .find_map(|l| l.strip_prefix("root:"))
+            .and_then(|l| l.split(':').nth(4))
+        else {
+            return;
+        };
+        assert_eq!(
+            expand_user("~root/x", &|_| None),
+            format!("{}/x", home.trim_end_matches('/'))
+        );
+        assert_eq!(expand_user("~no-such-user/x", &|_| None), "~no-such-user/x");
     }
 
     #[test]

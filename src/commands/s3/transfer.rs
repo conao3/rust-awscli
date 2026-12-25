@@ -1462,6 +1462,27 @@ enum TransferError {
     Interrupted,
 }
 
+/// The size of the buffer of `sys.stdout.buffer`.
+const STDOUT_BUFFER_SIZE: usize = 128 * 1024;
+
+/// `DownloadStreamRequestSubmitter`: the body written to
+/// `sys.stdout.buffer`. An error fails the transfer when the body fills
+/// the buffer, and the flush at exit otherwise.
+fn write_stream<'b>(
+    mut chunks: impl Iterator<Item = &'b Vec<u8>> + Clone,
+) -> Result<(), TransferError> {
+    if chunks.clone().map(Vec::len).sum::<usize>() < STDOUT_BUFFER_SIZE {
+        chunks.for_each(|c| super::out(c));
+        return Ok(());
+    }
+    crate::output::stdout::flush();
+    let mut stdout = std::io::stdout().lock();
+    chunks
+        .try_for_each(|c| stdout.write_all(c))
+        .and_then(|_| stdout.flush())
+        .map_err(|e| TransferError::Message(crate::cli::paramfile::os_error_text(&e)))
+}
+
 /// Set by SIGINT during a transfer command (`KeyboardInterrupt`).
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
@@ -2225,7 +2246,7 @@ impl<'a> Handler<'a> {
                     self.throttle(body.len());
                     self.progress(&tx, body.len() as i64);
                     if is_stream {
-                        super::out(&body);
+                        write_stream(std::iter::once(&body))?;
                     } else {
                         std::fs::write(&temp, &body)
                             .map_err(|e| TransferError::Message(os_error(&e, &temp)))?;
@@ -2316,13 +2337,7 @@ impl<'a> Handler<'a> {
                                 Err(e)
                             }
                             None if is_stream => {
-                                crate::output::stdout::flush();
-                                let mut o = std::io::stdout().lock();
-                                for c in state.chunks.lock().unwrap().iter().flatten() {
-                                    let _ = o.write_all(c);
-                                }
-                                let _ = o.flush();
-                                Ok(())
+                                write_stream(state.chunks.lock().unwrap().iter().flatten())
                             }
                             None => std::fs::rename(&temp, &dest_file)
                                 .map_err(|e| TransferError::Message(os_error(&e, &dest_file))),

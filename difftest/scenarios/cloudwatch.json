@@ -12,5 +12,6 @@
   {"name": "cloudwatch put-metric-data bad dims",
    "argv": ["cloudwatch", "put-metric-data", "--namespace", "N", "--metric-name", "M", "--dimensions", "A"]},
   {"name": "cloudwatch put-metric-data nothing",
-   "argv": ["cloudwatch", "put-metric-data", "--namespace", "N"]}
+   "argv": ["cloudwatch", "put-metric-data", "--namespace", "N", "--endpoint-url", "{endpoint}"],
+   "responses": [{"headers": {"smithy-protocol": "rpc-v2-cbor", "Content-Type": "application/cbor"}, "body": "base64:oA=="}]}
 ]

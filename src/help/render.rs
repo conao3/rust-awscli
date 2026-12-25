@@ -139,7 +139,7 @@ pub(crate) fn find_on_path(name: &str) -> Option<std::path::PathBuf> {
 pub(crate) fn open_in_browser(html: &[u8]) -> Result<(), String> {
     let mut file = tempfile_html().map_err(|e| e.to_string())?;
     file.1.write_all(html).map_err(|e| e.to_string())?;
-    println!("Opening help file in the default browser.");
+    crate::output::stdout::write_flushed(b"Opening help file in the default browser.\n");
     let url = format!("file://{}", file.0.display());
     let browser = std::env::var("BROWSER").ok().filter(|b| !b.is_empty());
     let cmdline = match browser {
@@ -191,19 +191,15 @@ pub(crate) fn page(output: &[u8]) -> Result<(), String> {
         .unwrap_or_else(|_| "less -R".to_string());
     let cmdline = shlex_split(&pager);
     let Some(program) = cmdline.first().filter(|p| exists_on_path(p)) else {
-        let mut stdout = std::io::stdout().lock();
-        let _ = stdout.write_all(String::from_utf8_lossy(output).as_bytes());
-        let _ = stdout.write_all(b"\n");
-        let _ = stdout.flush();
+        crate::output::stdout::write(String::from_utf8_lossy(output).as_bytes());
+        crate::output::stdout::write_flushed(b"\n");
         return Ok(());
     };
     let name = Path::new(program).file_name().and_then(|n| n.to_str());
     let copies_input =
         matches!(name, Some("less" | "more")) || (name == Some("cat") && cmdline.len() == 1);
     if copies_input && !std::io::IsTerminal::is_terminal(&std::io::stdout()) {
-        let mut stdout = std::io::stdout().lock();
-        let _ = stdout.write_all(output);
-        let _ = stdout.flush();
+        crate::output::stdout::write_flushed(output);
         return Ok(());
     }
     let _guard = IgnoreCtrlC::new();

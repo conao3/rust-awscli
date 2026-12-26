@@ -131,15 +131,6 @@ impl ArgDef {
         spec
     }
 
-    /// The key in the parsed namespace.
-    pub(crate) fn dest_name(&self) -> String {
-        match &self.spec.dest {
-            Some(d) => d.clone(),
-            None if self.spec.positional => self.name.to_string(),
-            None => self.name.replace('-', "_"),
-        }
-    }
-
     fn cli_name(&self) -> String {
         if self.spec.positional {
             self.name.to_string()
@@ -308,17 +299,6 @@ impl Args {
     }
 }
 
-fn ns_value(v: &NsVal) -> Value {
-    match v {
-        NsVal::None | NsVal::NotSpecified => Value::Null,
-        NsVal::Bool(b) => Value::Bool(*b),
-        NsVal::Str(s) => Value::Str(s.clone()),
-        NsVal::Int(i) => Value::Int(i.clone()),
-        NsVal::Float(f) => Value::Float(*f),
-        NsVal::List(l) => Value::List(l.iter().map(ns_value).collect()),
-    }
-}
-
 /// The `ArgTable` of `defs` (for the option suggestions).
 fn arg_table(defs: &[ArgDef]) -> ArgTable<'static> {
     defs.iter()
@@ -396,7 +376,7 @@ pub(crate) fn parse_args(
     for (key, raw) in &ns {
         let xformed = key.replace('_', "-");
         let def = defs.iter().position(|d| d.name == xformed);
-        let mut value = ns_value(raw);
+        let mut value = raw.to_value();
         let cli_name = def.map(|i| defs[i].cli_name()).unwrap_or_default();
         if let Some(loaded) = load_cli_arg(&cli_name, &value)? {
             value = loaded;

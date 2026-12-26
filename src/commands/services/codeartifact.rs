@@ -7,6 +7,7 @@ use chrono::{DateTime, Datelike, FixedOffset, Months, Timelike, Utc};
 use super::basic::{self, ArgDef};
 use super::exec::Client;
 use crate::cli::argparse::NsVal;
+use crate::debuglog::list_repr;
 use crate::driver::Context;
 use crate::error::{CliError, ExitCode};
 use crate::pyfmt::str_repr;
@@ -234,17 +235,6 @@ fn relative_expiration(values: [i64; 5]) -> String {
         prev = *value > 0;
     }
     out.join(" ")
-}
-
-fn list_repr(items: &[String]) -> String {
-    format!(
-        "[{}]",
-        items
-            .iter()
-            .map(|s| str_repr(s))
-            .collect::<Vec<_>>()
-            .join(", ")
-    )
 }
 
 struct Login<'c> {

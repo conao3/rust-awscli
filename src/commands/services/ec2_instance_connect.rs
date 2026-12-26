@@ -11,6 +11,7 @@ use chrono::Utc;
 use super::basic::{self, ArgDef, Args};
 use super::exec::Client;
 use super::presign::{self, PresignRequest, presign_url};
+use crate::cli::alias::shlex_quote as shell_quote;
 use crate::cli::argparse::NsVal;
 use crate::driver::Context;
 use crate::error::{CliError, ExitCode};
@@ -245,19 +246,6 @@ fn validate_ssh(ctx: &Context, a: &Args) -> Result<(), CliError> {
         ));
     }
     Ok(())
-}
-
-/// `shlex.quote`.
-fn shell_quote(s: &str) -> String {
-    if s.is_empty() {
-        return "''".to_string();
-    }
-    if s.chars()
-        .all(|c| c.is_ascii_alphanumeric() || "@%+=:,./-_".contains(c))
-    {
-        return s.to_string();
-    }
-    format!("'{}'", s.replace('\'', "'\"'\"'"))
 }
 
 /// `shutil.which`.

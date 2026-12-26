@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::pyfmt::py_str;
+pub(crate) use crate::pyfmt::py_type_name as type_name;
 use crate::value::{Map, Value};
 
 /// `text.format_text`. Output written before a failure stays in `out`
@@ -10,20 +11,6 @@ use crate::value::{Map, Value};
 /// exception message.
 pub fn format_text(data: &Value, out: &mut String) -> Result<(), String> {
     format_value(data, out, None, None)
-}
-
-/// Python's `type(v).__name__`.
-pub(crate) fn type_name(v: &Value) -> &'static str {
-    match v {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Int(_) => "int",
-        Value::Float(_) => "float",
-        Value::Str(_) => "str",
-        Value::Bytes(_) => "bytes",
-        Value::List(_) => "list",
-        Value::Map(_) => "dict",
-    }
 }
 
 /// `text._format_text`.

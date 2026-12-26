@@ -23,6 +23,19 @@ fn ch(line: &str, i: usize) -> char {
     line.chars().nth(i).unwrap_or('\0')
 }
 
+/// [`ch`] of a line read at many positions: constant time per character
+/// of an ASCII line.
+fn line_chars(line: &str) -> impl Fn(usize) -> char + '_ {
+    let ascii = line.is_ascii();
+    move |i| {
+        if ascii {
+            line.as_bytes().get(i).map_or('\0', |&b| char::from(b))
+        } else {
+            ch(line, i)
+        }
+    }
+}
+
 fn update(master: &mut BTreeMap<usize, Vec<usize>>, new: BTreeMap<usize, Vec<usize>>) {
     for (k, v) in new {
         master.entry(k).or_default().extend(v);
@@ -131,9 +144,9 @@ impl Grid {
         BTreeMap<usize, Vec<usize>>,
     )> {
         let mut colseps = BTreeMap::new();
-        let line = &self.block.data[top];
+        let line = line_chars(&self.block.data[top]);
         for i in left + 1..=self.right {
-            let c = ch(line, i);
+            let c = line(i);
             if c == '+' {
                 colseps.insert(i, vec![top]);
                 if let Some((bottom, rowseps, newcolseps)) = self.scan_down(top, left, i) {
@@ -183,16 +196,16 @@ impl Grid {
         right: usize,
     ) -> Option<(BTreeMap<usize, Vec<usize>>, BTreeMap<usize, Vec<usize>>)> {
         let mut colseps = BTreeMap::new();
-        let line = &self.block.data[bottom];
+        let line = line_chars(&self.block.data[bottom]);
         for i in (left + 1..right).rev() {
-            let c = ch(line, i);
+            let c = line(i);
             if c == '+' {
                 colseps.insert(i, vec![bottom]);
             } else if c != '-' {
                 return None;
             }
         }
-        if ch(line, left) != '+' {
+        if line(left) != '+' {
             return None;
         }
         let mut rowseps = BTreeMap::new();
@@ -678,5 +691,85 @@ impl P {
             }
         }
         Ok(row)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(lines: &[&str]) -> Result<TableData, String> {
+        Grid::parse(&StringList::new(
+            lines.iter().map(|l| l.to_string()).collect(),
+        ))
+        .map_err(|e| e.0)
+    }
+
+    fn cells(rows: &[Vec<Option<Cell>>]) -> Vec<Vec<Option<(usize, usize, String)>>> {
+        rows.iter()
+            .map(|row| {
+                row.iter()
+                    .map(|c| {
+                        c.as_ref()
+                            .map(|(r, c, _, b)| (*r, *c, strip(&b.data.join("|")).to_string()))
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn line_chars_reads_like_ch() {
+        for line in ["", "+--+", "+-\u{e9}-+", "\u{3042}+-"] {
+            let at = line_chars(line);
+            for i in 0..8 {
+                assert_eq!(at(i), ch(line, i), "{line:?}[{i}]");
+            }
+        }
+    }
+
+    #[test]
+    fn grid_with_spans_and_unicode_cells() {
+        let cell = |r, c, s: &str| Some((r, c, s.to_string()));
+        let (widths, head, body) = parse(&[
+            "+----+----+",
+            "| \u{e9}  | b  |",
+            "+====+====+",
+            "| c  | d  |",
+            "|    +----+",
+            "|    | \u{fc}  |",
+            "+----+----+",
+            "| wide \u{e9}  |",
+            "+---------+",
+        ])
+        .unwrap();
+        assert_eq!(widths, [4, 4]);
+        assert_eq!(cells(&head), [[cell(0, 0, "\u{e9}"), cell(0, 0, "b")]]);
+        assert_eq!(
+            cells(&body),
+            [
+                [cell(1, 0, "c||"), cell(0, 0, "d")],
+                [None, cell(0, 0, "\u{fc}")],
+                [cell(0, 1, "wide \u{e9}"), None],
+            ]
+        );
+    }
+
+    #[test]
+    fn malformed_grid_borders() {
+        for lines in [
+            // A border with a character other than `-` and `+`.
+            ["+-\u{e9}--+", "| a  |", "+----+"],
+            ["+----+", "| a  |", "+-\u{e9}--+"],
+            ["+-x--+", "| a  |", "+----+"],
+            // A bottom border shorter than the top one.
+            ["+----+", "| a  |", "+--"],
+        ] {
+            assert_eq!(
+                parse(&lines).err().as_deref(),
+                Some("Malformed table; parse incomplete."),
+                "{lines:?}"
+            );
+        }
     }
 }

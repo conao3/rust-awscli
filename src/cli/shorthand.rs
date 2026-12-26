@@ -8,6 +8,7 @@ use regex::Regex;
 use super::paramfile::{self, ParamfileError};
 use super::pynum::{is_py_space, py_float, py_int};
 use crate::model::Shape;
+pub(crate) use crate::pyfmt::py_type_name;
 use crate::value::{Map, Value};
 
 /// Errors of the shorthand parser.
@@ -397,20 +398,6 @@ impl ShorthandParser {
                 self.maybe_paramfile(processed)
             }
         }
-    }
-}
-
-/// Python's type name for error messages.
-pub(crate) fn py_type_name(v: &Value) -> &'static str {
-    match v {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Int(_) => "int",
-        Value::Float(_) => "float",
-        Value::Str(_) => "str",
-        Value::Bytes(_) => "bytes",
-        Value::List(_) => "list",
-        Value::Map(_) => "dict",
     }
 }
 

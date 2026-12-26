@@ -15,7 +15,7 @@ use anyhow::Result;
 use num_bigint::BigInt;
 use num_traits::{FromPrimitive, Signed, ToPrimitive, Zero};
 
-use crate::pyfmt;
+use crate::pyfmt::{self, py_type_name};
 use crate::value::{Map, Value};
 
 /// A JMESPath error carrying the Python exception class name and
@@ -1509,20 +1509,6 @@ fn py_eq(a: &Value, b: &Value) -> bool {
             x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| py_eq(v, w)))
         }
         _ => false,
-    }
-}
-
-/// Python `type(v).__name__`.
-fn py_type_name(v: &Value) -> &'static str {
-    match v {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Int(_) => "int",
-        Value::Float(_) => "float",
-        Value::Str(_) => "str",
-        Value::Bytes(_) => "bytes",
-        Value::List(_) => "list",
-        Value::Map(_) => "dict",
     }
 }
 

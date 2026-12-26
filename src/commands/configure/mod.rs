@@ -12,6 +12,7 @@ use basic::{ArgSpec, Args, ArgsExt, CliType, Outcome};
 use writer::{NewValues, WriterValue};
 
 use crate::cli::Fail;
+use crate::cli::alias::shlex_quote;
 use crate::config::Config;
 use crate::config::ini::{IniValue, Section};
 use crate::driver::Context;
@@ -105,19 +106,6 @@ pub(crate) fn mask_value(value: Option<&str>) -> String {
             format!("{}{tail}", "*".repeat(16))
         }
     }
-}
-
-/// `shlex.quote`.
-fn shlex_quote(s: &str) -> String {
-    if s.is_empty() {
-        return "''".to_string();
-    }
-    if s.chars()
-        .all(|c| c.is_ascii_alphanumeric() || "@%+=:,./-_".contains(c))
-    {
-        return s.to_string();
-    }
-    format!("'{}'", s.replace('\'', "'\"'\"'"))
 }
 
 /// `get_section_header`.

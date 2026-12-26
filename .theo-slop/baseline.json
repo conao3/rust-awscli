@@ -1,0 +1,93 @@
+{
+  "base": "eff5317cf7d5e236634c0d384d00b953cfb13b80",
+  "environment": "Codex Cloud Linux x86_64, 4 CPU quota, 16 GiB, Rust 1.100.1, CARGO_PROFILE_DEV_DEBUG=0",
+  "command": "cargo test -p awsr -p awsr-difftest -p awsr-helpgen",
+  "notes": "First wall time includes dependency fetch and compilation. Runs 2 to 10 reuse build outputs. No Nix shell.",
+  "ignored": [
+    "test cli::fingerprint_tests::dump_fingerprints ... ignored"
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "wall_seconds": 162.299,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "run": 2,
+      "wall_seconds": 4.915925,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "run": 3,
+      "wall_seconds": 5.158739,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "run": 4,
+      "wall_seconds": 5.295418,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "run": 5,
+      "wall_seconds": 5.639342,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "run": 6,
+      "wall_seconds": 5.204436,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "run": 7,
+      "wall_seconds": 4.796348,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "run": 8,
+      "wall_seconds": 4.813459,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "run": 9,
+      "wall_seconds": 4.681766,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "run": 10,
+      "wall_seconds": 4.919079,
+      "exit": 0,
+      "passed": 323,
+      "failed": 0,
+      "ignored": 1
+    }
+  ],
+  "warm_median_seconds": 4.919079,
+  "observed_failures": 0
+}

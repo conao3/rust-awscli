@@ -1,0 +1,1201 @@
+# Rustdoc 1.100.1 public libraries at eff5317cf7d5e236634c0d384d00b953cfb13b80
+# Item declarations, inherent members and direct trait implementations. Auto and blanket impls excluded.
+# $REPO denotes the checkout root. Type names use Rustdoc display spelling.
+
+[awsr]
+
+
+[awsr::bjson]
+pub struct Arr(/* private fields */);
+  impl Arr
+  pub fn len(&self) -> usize
+  pub fn is_empty(&self) -> bool
+  pub fn get(&self, i: usize) -> Option<&Node>
+  pub fn first(&self) -> Option<&Node>
+  pub fn last(&self) -> Option<&Node>
+  pub fn iter( &self, ) -> impl DoubleEndedIterator<Item = &Node> + ExactSizeIterator + Clone + '_
+  impl Debug for Arr
+  impl<'a> IntoIterator for &'a Arr
+pub struct Node(/* private fields */);
+  impl Node
+  pub fn from_bytes(bytes: &[u8]) -> &Node
+  pub fn null() -> &'static Node
+  pub fn empty_array() -> &'static Arr
+  pub fn leak(value: &Value) -> &'static Node
+  pub fn is_null(&self) -> bool
+  pub fn is_boolean(&self) -> bool
+  pub fn is_string(&self) -> bool
+  pub fn is_number(&self) -> bool
+  pub fn is_array(&self) -> bool
+  pub fn is_object(&self) -> bool
+  pub fn as_bool(&self) -> Option<bool>
+  pub fn as_str(&self) -> Option<&str>
+  pub fn as_number_text(&self) -> Option<&str>
+  pub fn as_i64(&self) -> Option<i64>
+  pub fn as_u64(&self) -> Option<u64>
+  pub fn as_f64(&self) -> Option<f64>
+  pub fn is_i64(&self) -> bool
+  pub fn is_u64(&self) -> bool
+  pub fn is_f64(&self) -> bool
+  pub fn as_array(&self) -> Option<&Arr>
+  pub fn as_object(&self) -> Option<&Obj>
+  pub fn get(&self, key: &str) -> Option<&Node>
+  pub fn to_json(&self) -> Value
+  impl Debug for Node
+  impl Display for Node
+  impl Index<&str> for Node
+  impl Index<usize> for Node
+  impl PartialEq for Node
+  impl PartialEq<&str> for Node
+  impl PartialEq<bool> for Node
+  impl PartialEq<str> for Node
+pub struct Obj(/* private fields */);
+  impl Obj
+  pub fn len(&self) -> usize
+  pub fn is_empty(&self) -> bool
+  pub fn get(&self, key: &str) -> Option<&Node>
+  pub fn get_key_value(&self, key: &str) -> Option<(&str, &Node)>
+  pub fn contains_key(&self, key: &str) -> bool
+  pub fn iter( &self, ) -> impl DoubleEndedIterator<Item = (&str, &Node)> + ExactSizeIterator + Clone + '_
+  pub fn keys( &self, ) -> impl DoubleEndedIterator<Item = &str> + ExactSizeIterator + Clone + '_
+  pub fn values( &self, ) -> impl DoubleEndedIterator<Item = &Node> + ExactSizeIterator + Clone + '_
+  pub fn as_node(&self) -> &Node
+  pub fn to_json(&self) -> Value
+  pub fn to_map(&self) -> Map<String, Value>
+  impl Debug for Obj
+  impl<'a> IntoIterator for &'a Obj
+
+[awsr::bjson::encode]
+pub const ARRAY: u8 = 5;
+pub const FALSE: u8 = 1;
+pub const NULL: u8 = 0;
+pub const NUMBER: u8 = 3;
+pub const OBJECT: u8 = 6;
+pub const STRING: u8 = 4;
+pub const TRUE: u8 = 2;
+pub fn encode(value: &Value) -> Vec<u8>
+
+[awsr::cli]
+pub enum Command { Version, Print(String), Help(HelpRequest), Operation(OperationInvocation), Wait(WaitInvocation), Custom { path: Vec<String>, args: Vec<String>, }, Alias(Expansion), }
+  impl Clone for Command
+  impl Debug for Command
+pub fn parse_command( rest: &[String], globals: &GlobalArgs, config: &dyn ConfigLookup, ) -> Result<Command, CliError>
+pub fn parse_command_shadowed( rest: &[String], globals: &GlobalArgs, config: &dyn ConfigLookup, shadow: &[Vec<String>], proxied: Option<&[String]>, ) -> Result<Command, CliError>
+pub fn parse_globals( args: &[String], ) -> Result<(GlobalArgs, Vec<String>), CliError>
+pub fn parse_globals_with_config( args: &[String], error_config: &dyn ConfigLookup, ) -> Result<(GlobalArgs, Vec<String>), CliError>
+pub struct GlobalArgs { pub debug: bool, pub endpoint_url: Option<String>, pub no_verify_ssl: bool, pub no_paginate: bool, pub output: Option<String>, pub query: Option<String>, pub profile: Option<String>, pub region: Option<String>, pub version: bool, pub color: Option<String>, pub no_sign_request: bool, pub ca_bundle: Option<String>, pub cli_read_timeout: Option<String>, pub cli_connect_timeout: Option<String>, pub cli_binary_format: Option<String>, pub no_cli_pager: bool, pub cli_auto_prompt: bool, pub no_cli_auto_prompt: bool, pub cli_error_format: Option<String>, pub help: bool, }
+  impl Clone for GlobalArgs
+  impl Debug for GlobalArgs
+  impl Default for GlobalArgs
+pub struct OperationInvocation { pub cli_service: String, pub service: String, pub operation: String, pub params: Value, pub paginate: bool, pub pagination: PaginationConfig, pub outfile: Option<String>, pub stub_response: Option<Value>, pub history_params: Option<Box<Value>>, }
+  impl Clone for OperationInvocation
+  impl Debug for OperationInvocation
+pub struct WaitInvocation { pub cli_service: String, pub service: String, pub waiter: String, pub params: Value, }
+  impl Clone for WaitInvocation
+  impl Debug for WaitInvocation
+
+[awsr::cli::arguments]
+pub fn xform_name(name: &str, sep: char) -> String
+
+[awsr::commands]
+
+
+[awsr::config]
+pub fn ensure_boolean(value: &str) -> bool
+pub fn snake_case_service_id(client_name: &str) -> String
+pub struct Config { /* private fields */ }
+  impl Config
+  pub fn new(globals: &GlobalArgs) -> Result<Config, SessionError>
+  pub fn with_env( globals: &GlobalArgs, env: HashMap<String, String>, ) -> Result<Config, SessionError>
+  pub fn env(&self, name: &str) -> Option<&str>
+  pub fn env_map(&self) -> &HashMap<String, String>
+  pub fn globals(&self) -> &GlobalArgs
+  pub fn full_config(&self) -> &FullConfig
+  pub fn with_profile(&self, name: &str) -> Config
+  pub fn profile_explicitly_set(&self) -> bool
+  pub fn profile(&self) -> Option<String>
+  pub fn config_file_path(&self) -> String
+  pub fn credentials_file_path(&self) -> String
+  pub fn scoped_config(&self) -> Result<&Section, SessionError>
+  pub fn scoped_str(&self, key: &str) -> Option<String>
+  pub fn get(&self, name: &str) -> Result<Option<String>, SessionError>
+  pub fn region(&self) -> Result<Option<String>, SessionError>
+  pub fn get_int(&self, name: &str) -> Result<Option<i64>, SessionError>
+  pub fn get_bool(&self, name: &str) -> Result<Option<bool>, SessionError>
+  pub fn configured_endpoint_url( &self, client_name: &str, ) -> Result<Option<String>, SessionError>
+  impl ConfigLookup for Config
+  impl Debug for Config
+pub trait ConfigLookup { // Required method fn config_variable(&self, name: &str) -> Option<String>; // Provided method fn nested_keys(&self, _name: &str) -> Vec<String> { ... } }
+
+[awsr::config::ini]
+pub enum IniValue { Str(String), Nested(IndexMap<String, String>), }
+  impl IniValue
+  pub fn as_str(&self) -> Option<&str>
+  pub fn as_nested(&self) -> Option<&IndexMap<String, String>>
+  impl Clone for IniValue
+  impl Debug for IniValue
+  impl Eq for IniValue
+  impl PartialEq for IniValue
+  impl StructuralPartialEq for IniValue
+pub enum LoadError { NotFound(String), Parse(String), }
+  impl Clone for LoadError
+  impl Debug for LoadError
+  impl Eq for LoadError
+  impl PartialEq for LoadError
+  impl StructuralPartialEq for LoadError
+pub fn build_profile_map(parsed: RawConfig) -> FullConfig
+pub fn expand_path(path: &str, env: &dyn Fn(&str) -> Option<String>) -> String
+pub fn load_config(path: &str) -> Result<FullConfig, LoadError>
+pub fn parse_ini_text(text: &str) -> Result<RawConfig, ParseError>
+pub fn raw_config_parse(path: &str) -> Result<RawConfig, LoadError>
+pub fn raw_config_parse_flat( path: &str, ) -> Result<IndexMap<String, IndexMap<String, String>>, LoadError>
+pub fn shlex_split(s: &str) -> Option<Vec<String>>
+pub fn shlex_split_checked(s: &str) -> Result<Vec<String>, &'static str>
+pub struct FullConfig { pub profiles: IndexMap<String, Section>, pub sso_sessions: IndexMap<String, Section>, pub services: IndexMap<String, Section>, pub other: IndexMap<String, Section>, }
+  impl Clone for FullConfig
+  impl Debug for FullConfig
+  impl Default for FullConfig
+  impl Eq for FullConfig
+  impl PartialEq for FullConfig
+  impl StructuralPartialEq for FullConfig
+pub struct ParseError;
+  impl Clone for ParseError
+  impl Copy for ParseError
+  impl Debug for ParseError
+  impl Eq for ParseError
+  impl PartialEq for ParseError
+  impl StructuralPartialEq for ParseError
+pub type RawConfig = IndexMap<String, Section>;
+pub type Section = IndexMap<String, IniValue>;
+
+[awsr::debuglog]
+pub fn debug(name: &str, message: &str)
+pub fn enable()
+pub fn enabled() -> bool
+pub fn headers_repr(headers: &[(String, String)]) -> String
+pub fn list_repr(items: &[String]) -> String
+pub fn log(name: &str, level: &str, message: &str)
+
+[awsr::driver]
+pub fn decode_os_args<I>(args: I) -> Result<Vec<String>, CliError>where I: IntoIterator<Item = OsString>,
+pub fn help_request(args: &[String]) -> Option<HelpRequest>
+pub fn run(args: Vec<String>) -> i32
+pub fn run_os<I>(args: I) -> i32where I: IntoIterator<Item = OsString>,
+
+[awsr::endpoint]
+pub const BUILTIN_NAMES: [&str; 14];
+pub enum EndpointError { Resolution(String), Internal(String), UnknownBuiltIn(String), InvalidHostLabel(String), UnsupportedS3Configuration(String), UnsupportedS3AccesspointConfiguration(String), ParamValidation(String), UnsupportedS3ControlArn { arn: Option<String>, msg: String, }, UnsupportedS3ControlConfiguration(String), InvalidEndpointConfiguration(String), UnknownSignatureVersion(String), UnsupportedSignatureVersion(String), }
+  impl EndpointError
+  pub fn exit_code(&self) -> i32
+  impl Clone for EndpointError
+  impl Debug for EndpointError
+  impl Display for EndpointError
+  impl Error for EndpointError
+  impl PartialEq for EndpointError
+  impl StructuralPartialEq for EndpointError
+pub enum ParamValue { String(String), Bool(bool), StringArray(Vec<String>), }
+  impl ParamValue
+  pub fn py_str(&self) -> String
+  impl Clone for ParamValue
+  impl Debug for ParamValue
+  impl PartialEq for ParamValue
+  impl StructuralPartialEq for ParamValue
+pub fn build_params( model: &ServiceModel, operation: &Operation<'_>, call_params: &Value, builtins: &Builtins, ) -> IndexMap<String, ParamValue>
+pub fn construct_endpoint( model: &ServiceModel, operation: &Operation<'_>, call_params: &Value, builtins: &Builtins, use_ssl: bool, ) -> Result<Endpoint, EndpointError>
+pub fn customize_s3_builtins( builtins: &mut Builtins, operation_name: &str, params: &Value, )
+pub fn resolve( ruleset: &Node, params: &IndexMap<String, ParamValue>, ) -> Result<Endpoint>
+pub fn resolve_endpoint( ruleset: &Node, params: &IndexMap<String, ParamValue>, ) -> Result<Endpoint, EndpointError>
+pub fn ruleset_error_to_botocore_exception( error: EndpointError, service_name: &str, params: &IndexMap<String, ParamValue>, ) -> EndpointError
+pub fn signing_context( endpoint: &Endpoint, ) -> Result<Option<SigningContext>, EndpointError>
+pub fn signing_context_with( endpoint: &Endpoint, options: &AuthOptions, ) -> Result<Option<SigningContext>, EndpointError>
+pub fn uses_builtin(model: &ServiceModel, name: &str) -> bool
+pub struct AuthOptions { pub unsigned: bool, pub signature_version: Option<String>, pub auth_scheme_preference: Option<String>, }
+  impl Clone for AuthOptions
+  impl Debug for AuthOptions
+  impl Default for AuthOptions
+  impl PartialEq for AuthOptions
+  impl StructuralPartialEq for AuthOptions
+pub struct BuiltinInputs { pub region_name: Option<String>, pub endpoint_prefix: String, pub s3_config: S3Config, pub use_fips_endpoint: Option<bool>, pub use_dualstack_endpoint: Option<bool>, pub endpoint_url: Option<String>, pub account_id: Option<String>, pub account_id_endpoint_mode: Option<String>, pub s3_disable_express_session_auth: Option<bool>, pub client_context_params: IndexMap<String, ParamValue>, }
+  impl Clone for BuiltinInputs
+  impl Debug for BuiltinInputs
+  impl Default for BuiltinInputs
+pub struct Builtins { pub region: Option<String>, pub use_fips: Option<bool>, pub use_dualstack: Option<bool>, pub sts_use_global_endpoint: Option<bool>, pub s3_use_global_endpoint: Option<bool>, pub s3_accelerate: Option<bool>, pub s3_force_path_style: Option<bool>, pub s3_use_arn_region: Option<bool>, pub s3_disable_express_session_auth: Option<bool>, pub s3control_use_arn_region: Option<bool>, pub s3_disable_multi_region_access_points: Option<bool>, pub sdk_endpoint: Option<String>, pub account_id: Option<String>, pub account_id_endpoint_mode: Option<String>, pub client_context: IndexMap<String, ParamValue>, }
+  impl Builtins
+  pub fn get(&self, name: &str) -> Result<Option<ParamValue>, EndpointError>
+  pub fn set( &mut self, name: &str, value: Option<ParamValue>, ) -> Result<(), EndpointError>
+  pub fn compute(input: &BuiltinInputs) -> Builtins
+  impl Clone for Builtins
+  impl Debug for Builtins
+  impl Default for Builtins
+  impl PartialEq for Builtins
+  impl StructuralPartialEq for Builtins
+pub struct Endpoint { pub url: String, pub properties: Map<String, Value>, pub headers: IndexMap<String, Vec<String>>, }
+  impl Clone for Endpoint
+  impl Debug for Endpoint
+  impl PartialEq for Endpoint
+  impl StructuralPartialEq for Endpoint
+pub struct S3Config { pub addressing_style: Option<String>, pub use_accelerate_endpoint: Option<bool>, pub use_dualstack_endpoint: Option<bool>, pub payload_signing_enabled: Option<bool>, pub use_arn_region: Option<bool>, pub s3_disable_multiregion_access_points: Option<bool>, }
+  impl Clone for S3Config
+  impl Debug for S3Config
+  impl Default for S3Config
+  impl PartialEq for S3Config
+  impl StructuralPartialEq for S3Config
+pub struct SigningContext { pub scheme: Option<String>, pub signing_name: Option<String>, pub signing_region: Option<String>, pub signing_region_set: Option<Vec<String>>, pub disable_double_encoding: Option<bool>, }
+  impl Clone for SigningContext
+  impl Debug for SigningContext
+  impl Default for SigningContext
+  impl PartialEq for SigningContext
+  impl StructuralPartialEq for SigningContext
+
+[awsr::error]
+pub enum ExitCode { Success = 0, S3TransferFailed = 1, S3Skipped = 2, Interrupted = 130, Usage = 252, Config = 253, Service = 254, General = 255, }
+  impl ExitCode
+  pub const FAILURE: ExitCode = ExitCode::S3TransferFailed
+  impl Clone for ExitCode
+  impl Copy for ExitCode
+  impl Debug for ExitCode
+  impl Eq for ExitCode
+  impl PartialEq for ExitCode
+  impl StructuralPartialEq for ExitCode
+pub struct CliError { pub code: ExitCode, pub message: String, }
+  impl CliError
+  pub fn new(code: ExitCode, message: impl Into<String>) -> CliError
+  impl Debug for CliError
+  impl Display for CliError
+  impl Error for CliError
+  impl From<SessionError> for CliError
+
+[awsr::handlers]
+pub fn adjust_attempt_response( model: &ServiceModel, operation: &Operation<'_>, response: &mut HttpResponse, )
+pub fn after_call( model: &ServiceModel, operation: &Operation<'_>, parsed: &mut Value, response: &HttpResponse, context: &CallContext, paginate: bool, ) -> Result<()>
+pub fn alias_parameters( model: &ServiceModel, operation: &Operation<'_>, params: &mut Map, ) -> Result<()>
+pub fn apply_request_checksum( request: &mut HttpRequest, checksum: &RequestChecksum, ) -> Result<()>
+pub fn before_call( model: &ServiceModel, operation: &Operation<'_>, params: &Value, request: &mut HttpRequest, presign: &PresignEnv<'_>, ) -> Result<()>
+pub fn before_parameter_build( model: &ServiceModel, operation: &Operation<'_>, params: &mut Value, config: &dyn ConfigLookup, ) -> Result<CallContext>
+pub fn before_parse( model: &ServiceModel, operation: &Operation<'_>, response: &mut HttpResponse, ) -> Map
+pub fn inject_api_version_header( model: &ServiceModel, operation: &Operation<'_>, request: &mut HttpRequest, )
+pub fn maybe_compress_request( operation: &Operation<'_>, request: &mut HttpRequest, config: &dyn ConfigLookup, ) -> Result<()>
+pub fn request_created( model: &ServiceModel, operation: &Operation<'_>, request: &mut HttpRequest, url: &str, ) -> Option<String>
+pub fn resolve_request_checksum( operation: &Operation<'_>, params: &Value, request: &HttpRequest, config: &dyn ConfigLookup, ) -> Result<Option<RequestChecksum>>
+pub fn service_id(model: &ServiceModel) -> String
+pub fn set_header(headers: &mut Vec<(String, String)>, name: &str, value: &str)
+pub fn unquote(s: &str) -> String
+pub use presign::PresignEnv;
+pub struct CallContext { pub encoding_type_auto_set: bool, }
+  impl Clone for CallContext
+  impl Debug for CallContext
+  impl Default for CallContext
+pub struct ParamValidationError(pub String);
+  impl Clone for ParamValidationError
+  impl Debug for ParamValidationError
+  impl Display for ParamValidationError
+  impl Error for ParamValidationError
+  impl PartialEq for ParamValidationError
+  impl StructuralPartialEq for ParamValidationError
+pub struct PythonError(pub String);
+  impl Clone for PythonError
+  impl Debug for PythonError
+  impl Display for PythonError
+  impl Error for PythonError
+  impl PartialEq for PythonError
+  impl StructuralPartialEq for PythonError
+pub struct RequestChecksum { pub algorithm: String, pub header: String, pub algorithm_header: Option<String>, }
+  impl Clone for RequestChecksum
+  impl Debug for RequestChecksum
+  impl Eq for RequestChecksum
+  impl PartialEq for RequestChecksum
+  impl StructuralPartialEq for RequestChecksum
+
+[awsr::handlers::presign]
+pub struct PresignEnv<'a> { pub url: &'a str, pub region: Option<&'a str>, pub signing_name: &'a str, pub credentials: &'a dyn Fn() -> Result<Option<Credentials>>, pub unsigned: bool, pub now: DateTime<Utc>, }
+
+[awsr::help]
+pub enum HelpRequest { Provider, TopicLister, Topic(String), Service(String), Operation { service: String, name: String, clear_required: bool, }, Wait(String), Waiter { service: String, name: String, clear_required: bool, }, Custom(Vec<String>), Undocumented { page: Box<HelpRequest>, names: Vec<String>, }, Proxied { page: Box<HelpRequest>, lineage: usize, }, }
+  impl Clone for HelpRequest
+  impl Debug for HelpRequest
+  impl Eq for HelpRequest
+  impl PartialEq for HelpRequest
+  impl StructuralPartialEq for HelpRequest
+pub fn custom_request( path: &[String], args: &[String], flag: bool, ) -> Option<HelpRequest>
+pub fn document(req: &HelpRequest) -> Result<String, String>
+
+[awsr::help::pages]
+pub fn encode(version: &str, dict: &[u8], pages: &mut [Page]) -> Vec<u8>
+pub fn groff_version() -> Option<String>
+pub fn key(req: &HelpRequest) -> String
+pub fn render(req: &HelpRequest) -> Result<(Vec<u8>, Vec<u8>), String>
+pub fn requests() -> Vec<HelpRequest>
+pub struct Page { pub key: String, pub data: Vec<u8>, pub stderr_len: usize, pub raw_len: usize, }
+
+[awsr::jmes]
+pub fn search(expression: &str, data: &Value) -> Result<Value>
+pub fn set_value_from_jmespath( source: &mut Map, expression: &str, value: Value, ) -> Result<(), String>
+pub struct Error { /* private fields */ }
+  impl Error
+  pub fn class(&self) -> &'static str
+  pub fn is_value_error(&self) -> bool
+  impl Clone for Error
+  impl Debug for Error
+  impl Display for Error
+  impl Error for Error
+  impl PartialEq for Error
+  impl StructuralPartialEq for Error
+pub struct Expression { /* private fields */ }
+  impl Expression
+  pub fn compile(source: &str) -> Result<Expression>
+  pub fn source(&self) -> &str
+  pub fn search(&self, data: &Value) -> Result<Value>
+
+[awsr::model]
+pub const REFERENCE_VERSION: &str = "2.44.8\n";
+pub fn cli_data() -> &'static Node
+pub fn endpoints() -> &'static Node
+pub fn has_service(name: &str) -> bool
+pub fn partitions() -> &'static Node
+pub fn service_names() -> impl Iterator<Item = &'static str>
+pub struct Operation<'a> { pub model: &'a ServiceModel, pub name: &'a str, pub def: &'a Obj, }
+  impl<'a> Operation<'a>
+  pub fn get(&self, key: &str) -> Option<&'a Node>
+  pub fn input(&self) -> Option<Shape<'a>>
+  pub fn output(&self) -> Option<Shape<'a>>
+  pub fn errors(&self) -> Vec<Shape<'a>>
+  pub fn http(&self) -> Option<&'a Obj>
+  pub fn http_method(&self) -> &'a str
+  pub fn request_uri(&self) -> &'a str
+  pub fn is_deprecated(&self) -> bool
+  impl<'a> Clone for Operation<'a>
+  impl<'a> Copy for Operation<'a>
+  impl<'a> Debug for Operation<'a>
+pub struct ServiceModel { pub name: String, pub api_version: String, /* private fields */ }
+  impl ServiceModel
+  pub fn load(name: &str) -> Result<ServiceModel>
+  pub fn from_shapes(name: &str, shapes: Value) -> ServiceModel
+  pub fn documentation(&self) -> &str
+  pub fn metadata(&self) -> &Obj
+  pub fn metadata_str(&self, key: &str) -> Option<&str>
+  pub fn protocol(&self) -> &str
+  pub fn endpoint_prefix(&self) -> &str
+  pub fn signing_name(&self) -> &str
+  pub fn client_signing_name(&self, region: Option<&str>) -> String
+  pub fn cli_operation_names(&self) -> Vec<(&str, &str)>
+  pub fn operation_names(&self) -> Vec<&str>
+  pub fn operation(&self, name: &str) -> Option<Operation<'_>>
+  pub fn shape_def(&self, name: &str) -> Option<&Obj>
+  pub fn shape(&self, name: &str) -> Option<Shape<'_>>
+  pub fn paginator(&self, operation: &str) -> Option<&Obj>
+  pub fn waiters(&self) -> Option<&Obj>
+  pub fn ruleset(&self) -> Option<&Node>
+  pub fn client_context_params(&self) -> Option<&Obj>
+  impl ServiceModel
+  pub fn shape_names(&self) -> Vec<&str>
+  impl Debug for ServiceModel
+pub struct Shape<'a> { pub model: &'a ServiceModel, pub name: &'a str, pub def: &'a Obj, pub member: Option<&'a Obj>, }
+  impl<'a> Shape<'a>
+  pub fn type_name(&self) -> &'a str
+  pub fn get(&self, key: &str) -> Option<&'a Node>
+  pub fn get_str(&self, key: &str) -> Option<&'a str>
+  pub fn get_bool(&self, key: &str) -> bool
+  pub fn member_get(&self, key: &str) -> Option<&'a Node>
+  pub fn shape_get(&self, key: &str) -> Option<&'a Node>
+  pub fn members(&self) -> Vec<(&'a str, Shape<'a>)>
+  pub fn member_shape(&self, name: &str) -> Option<Shape<'a>>
+  pub fn list_member(&self) -> Option<Shape<'a>>
+  pub fn map_key(&self) -> Option<Shape<'a>>
+  pub fn map_value(&self) -> Option<Shape<'a>>
+  pub fn required(&self) -> Vec<&'a str>
+  pub fn is_document(&self) -> bool
+  pub fn is_union(&self) -> bool
+  pub fn is_event_stream(&self) -> bool
+  pub fn is_streaming(&self) -> bool
+  pub fn enum_values(&self) -> Vec<&'a str>
+  impl<'a> Clone for Shape<'a>
+  impl<'a> Copy for Shape<'a>
+  impl<'a> Debug for Shape<'a>
+
+[awsr::output]
+pub enum Color { Auto, On, Off, }
+  impl Clone for Color
+  impl Copy for Color
+  impl Debug for Color
+  impl Eq for Color
+  impl PartialEq for Color
+  impl StructuralPartialEq for Color
+pub enum Format { Json, Text, Table, Yaml, YamlStream, Off, }
+  impl Format
+  pub fn parse(s: &str) -> Option<Format>
+  impl Clone for Format
+  impl Copy for Format
+  impl Debug for Format
+  impl Eq for Format
+  impl PartialEq for Format
+  impl StructuralPartialEq for Format
+pub enum Response<'a> { Single(Value), Paginated(PaginatedResponse), Lazy(Box<LazyPages<'a>>), }
+pub fn write_response( command_name: &str, response: Response<'_>, options: &OutputOptions, out: &mut dyn Write, ) -> Result<()>
+pub struct OutputOptions { pub format: Format, pub query: Option<String>, pub color: Color, pub terminal_width: Option<usize>, pub stdout_is_tty: bool, }
+
+[awsr::output::colorama]
+pub fn init()
+pub fn initialized() -> bool
+
+[awsr::output::errors]
+pub fn format_error_message(message: &str) -> String
+pub fn render_client_error(info: &ClientErrorInfo, error_format: &str) -> String
+pub fn render_client_error_with( info: &ClientErrorInfo, error_format: &str, options: &ErrorOutputOptions, ) -> String
+pub fn render_general_error(message: &str) -> String
+pub fn render_structured_error( code: &str, message: &str, error_format: &str, options: &ErrorOutputOptions, ) -> String
+pub struct ClientErrorInfo { pub operation_name: String, pub code: String, pub message: String, pub max_retries_reached: Option<u32>, pub parsed: Value, pub modeled_fields: Option<Vec<String>>, }
+  impl ClientErrorInfo
+  pub fn exception_message(&self) -> String
+  impl Clone for ClientErrorInfo
+  impl Debug for ClientErrorInfo
+pub struct ErrorOutputOptions { pub color: Color, pub stdout_is_tty: bool, pub terminal_width: Option<usize>, }
+  impl Clone for ErrorOutputOptions
+  impl Copy for ErrorOutputOptions
+  impl Debug for ErrorOutputOptions
+  impl Default for ErrorOutputOptions
+
+[awsr::output::stdout]
+pub fn failure() -> Option<String>
+pub fn flush()
+pub fn write(bytes: &[u8])
+pub fn write_flushed(bytes: &[u8])
+
+[awsr::output::table]
+pub enum Styler { Plain, Colorized, }
+  impl Clone for Styler
+  impl Copy for Styler
+  impl Debug for Styler
+  impl Eq for Styler
+  impl PartialEq for Styler
+  impl StructuralPartialEq for Styler
+pub fn align_left( text: &str, length: i64, left_edge: &str, right_edge: &str, text_length: Option<usize>, ) -> String
+pub fn center_text( text: &str, length: i64, left_edge: &str, right_edge: &str, text_length: Option<usize>, ) -> String
+pub fn get_text_length(text: &str) -> usize
+pub struct MultiTable { /* private fields */ }
+  impl MultiTable
+  pub fn new(styler: Styler, terminal_width: usize) -> MultiTable
+  pub fn add_row_header(&mut self, headers: Vec<String>) -> Result<(), String>
+  pub fn add_row(&mut self, row: Vec<String>) -> Result<(), String>
+  pub fn new_section(&mut self, title: &str, indent_level: usize)
+  pub fn new_section_none(&mut self, indent_level: usize)
+  pub fn render(&mut self, stream: &mut Stream<'_>) -> Result<(), String>
+pub struct Section { pub title: String, pub title_is_none: bool, pub headers: Vec<String>, pub rows: Vec<Vec<String>>, pub indent_level: usize, /* private fields */ }
+  impl Section
+  pub fn calculate_column_widths( &self, padding: usize, max_width: Option<i64>, ) -> Vec<i64>
+  pub fn total_width( &self, padding: usize, with_border: bool, outer_padding: usize, ) -> i64
+  pub fn add_header(&mut self, headers: Vec<String>) -> Result<(), String>
+  pub fn add_row(&mut self, row: Vec<String>) -> Result<(), String>
+  impl Clone for Section
+  impl Debug for Section
+  impl Default for Section
+pub struct Stream<'a> { pub out: &'a mut String, pub autoreset: bool, }
+  impl Stream<'_>
+  pub fn write(&mut self, text: &str)
+pub struct TableBuilder { pub table: MultiTable, }
+  impl TableBuilder
+  pub fn build_table( &mut self, title: Option<&str>, current: &Value, indent_level: usize, ) -> Result<bool, String>
+
+[awsr::output::text]
+pub fn format_text(data: &Value, out: &mut String) -> Result<(), String>
+
+[awsr::output::yaml]
+pub fn dump(value: &Value, out: &mut String)
+pub fn yaml_dump(value: &Value) -> String
+pub fn yaml_dump_with(value: &Value, options: &DumpOptions) -> String
+pub struct DumpOptions { pub sort_keys: bool, pub yaml11_bools: bool, pub timestamp_prefix: Option<&'static str>, pub pure_python: bool, pub width: usize, }
+  impl Clone for DumpOptions
+  impl Copy for DumpOptions
+  impl Debug for DumpOptions
+
+[awsr::paginate]
+pub enum PaginateError { Pagination(String), Value(String), Internal(String), }
+  impl PaginateError
+  pub fn exit_code(&self) -> i32
+  impl Clone for PaginateError
+  impl Debug for PaginateError
+  impl Display for PaginateError
+  impl Error for PaginateError
+  impl PartialEq for PaginateError
+  impl StructuralPartialEq for PaginateError
+pub fn encode_token(token: &Map) -> String
+pub fn limit_key_type<'a>( operation: &Operation<'a>, paginator: &Obj, ) -> Option<&'a str>
+pub fn paginate( paginator: &Obj, params: &Value, config: &PaginationConfig, limit_key_type: Option<&str>, call: &mut CallFn<'_>, ) -> Result<PaginatedResponse>
+pub struct LazyPages<'a> { pub iterator: PageIterator, pub call: Box<CallFn<'a>>, }
+  impl LazyPages<'_>
+  pub fn next_page(&mut self) -> Result<Option<Value>>
+  pub fn into_full_result(self) -> Result<Value>
+  pub fn drain(self) -> Result<()>
+  pub fn collect(self) -> Result<PaginatedResponse>
+pub struct PageIterator { /* private fields */ }
+  impl PageIterator
+  pub fn new( paginator: &Obj, params: &Value, config: &PaginationConfig, limit_key_type: Option<&str>, ) -> Result<PageIterator>
+  pub fn result_keys(&self) -> Vec<String>
+  pub fn resume_token(&self) -> Option<&str>
+  pub fn non_aggregate_part(&self) -> &Map
+  pub fn next_page(&mut self, call: &mut CallFn<'_>) -> Result<Option<Value>>
+  pub fn build_full_result(&self, pages: &[Value]) -> Result<Value>
+pub struct PaginatedResponse { pub pages: Vec<Value>, pub result_keys: Vec<String>, pub non_aggregate_part: Map, pub resume_token: Option<String>, pub full_result: Value, }
+  impl Clone for PaginatedResponse
+  impl Debug for PaginatedResponse
+pub struct PaginationConfig { pub starting_token: Option<String>, pub max_items: Option<i64>, pub page_size: Option<i64>, }
+  impl Clone for PaginationConfig
+  impl Debug for PaginationConfig
+  impl Default for PaginationConfig
+pub type CallFn<'a> = dyn FnMut(&mut Value) -> Result<Value> + 'a;
+
+[awsr::progname]
+pub fn help(rst: &str) -> String
+pub fn messages(reference: &str) -> String
+
+[awsr::protocol]
+pub enum TimestampFormat { Iso8601, Wire, }
+  impl Clone for TimestampFormat
+  impl Copy for TimestampFormat
+  impl Debug for TimestampFormat
+  impl Default for TimestampFormat
+  impl Eq for TimestampFormat
+  impl PartialEq for TimestampFormat
+  impl StructuralPartialEq for TimestampFormat
+pub fn parse( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<Value>
+pub fn parse_error( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<ServiceError>
+pub fn serialize( model: &ServiceModel, operation: &Operation<'_>, params: &Value, ) -> Result<HttpRequest>
+pub struct HttpRequest { pub method: String, pub url_path: String, pub query: Vec<(String, String)>, pub headers: Vec<(String, String)>, pub body: Vec<u8>, pub host_prefix: Option<String>, }
+  impl Clone for HttpRequest
+  impl Debug for HttpRequest
+  impl Default for HttpRequest
+  impl PartialEq for HttpRequest
+  impl StructuralPartialEq for HttpRequest
+pub struct HttpResponse { pub status: u16, pub headers: Vec<(String, String)>, pub body: Vec<u8>, }
+  impl HttpResponse
+  pub fn header(&self, name: &str) -> Option<&str>
+  impl Clone for HttpResponse
+  impl Debug for HttpResponse
+  impl Default for HttpResponse
+pub struct ParseOptions { pub timestamp_format: TimestampFormat, }
+  impl Clone for ParseOptions
+  impl Copy for ParseOptions
+  impl Debug for ParseOptions
+  impl Default for ParseOptions
+pub struct ServiceError { pub code: String, pub message: String, pub parsed: Value, }
+  impl Clone for ServiceError
+  impl Debug for ServiceError
+  impl Default for ServiceError
+
+[awsr::protocol::cbor]
+pub fn parse( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<Value>
+pub fn parse_error( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<ServiceError>
+pub fn serialize( model: &ServiceModel, operation: &Operation<'_>, params: &Value, ) -> Result<HttpRequest>
+
+[awsr::protocol::common]
+pub fn a2b_base64(data: &[u8]) -> Result<Vec<u8>, String>
+pub fn add_http_metadata( parsed: &mut Map, response: &HttpResponse, headers: &HeaderDict, )
+pub fn b64decode(text: &str) -> Result<Vec<u8>>
+pub fn b64encode(bytes: &[u8]) -> String
+pub fn event_stream_name<'a>(shape: &Shape<'a>) -> Option<&'a str>
+pub fn expand_host_prefix( operation: &Operation<'_>, params: &Value, ) -> Result<Option<String>>
+pub fn finish_parse<F>( model: &ServiceModel, response: &HttpResponse, parsed: Map, parse_with_shape: F, ) -> Result<Value>where F: Fn(Option<Shape<'_>>) -> Result<Map>,
+pub fn generic_error_parse(response: &HttpResponse) -> Map
+pub fn handle_float(v: &Value) -> Value
+pub fn has_event_stream_output(operation: &Operation<'_>) -> bool
+pub fn is_exception(shape: &Shape<'_>) -> bool
+pub fn is_generic_error_response(response: &HttpResponse) -> bool
+pub fn is_json_value_header(shape: &Shape<'_>) -> bool
+pub fn is_query_compatible(model: &ServiceModel) -> bool
+pub fn json_dumps(v: &Value, compact: bool) -> Result<String>
+pub fn parse_py_float(s: &str) -> Option<f64>
+pub fn percent_encode(input: &str, safe: &str) -> String
+pub fn py_float(v: &Value) -> Result<Value>
+pub fn py_float_repr(f: f64) -> String
+pub fn py_int(v: &Value) -> Result<Value>
+pub fn py_str(v: &Value) -> Result<String>
+pub fn service_error(parsed: Value) -> ServiceError
+pub fn shape_for_error_code<'a>( model: &'a ServiceModel, code: &str, ) -> Option<Shape<'a>>
+pub fn value_bytes(v: &Value) -> Result<Vec<u8>>
+pub struct HeaderDict { /* private fields */ }
+  impl HeaderDict
+  pub fn from_response(response: &HttpResponse) -> HeaderDict
+  pub fn get(&self, name: &str) -> Option<&str>
+  pub fn contains(&self, name: &str) -> bool
+  pub fn iter(&self) -> impl Iterator<Item = (&str, &str)>
+  pub fn lowercase(&self) -> Value
+  impl Clone for HeaderDict
+  impl Debug for HeaderDict
+  impl Default for HeaderDict
+
+[awsr::protocol::ec2]
+pub fn parse( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<Value>
+pub fn parse_error( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<ServiceError>
+pub fn serialize( model: &ServiceModel, operation: &Operation<'_>, params: &Value, ) -> Result<HttpRequest>
+
+[awsr::protocol::eventstream]
+pub enum EventError { Stream(Value), Other(Error), }
+  impl Debug for EventError
+  impl From<DecodeError> for EventError
+  impl From<Error> for EventError
+pub enum HeaderValue { Bool(bool), Int(i64), Bytes(Vec<u8>), Str(String), }
+  impl HeaderValue
+  pub fn as_str(&self) -> Option<&str>
+  impl Clone for HeaderValue
+  impl Debug for HeaderValue
+  impl PartialEq for HeaderValue
+  impl StructuralPartialEq for HeaderValue
+pub enum Protocol { Json, Xml, Cbor, }
+  impl Protocol
+  pub fn of(model: &ServiceModel) -> Protocol
+  impl Clone for Protocol
+  impl Copy for Protocol
+  impl Debug for Protocol
+  impl Eq for Protocol
+  impl PartialEq for Protocol
+  impl StructuralPartialEq for Protocol
+pub fn decode_all(data: &[u8]) -> Result<Vec<Message>, DecodeError>
+pub fn initial_response(body: &[u8]) -> Result<(Vec<u8>, Vec<u8>)>
+pub fn stream_error_message(parsed: &Value, operation_name: &str) -> String
+pub fn stream_shape<'m>(output: &Shape<'m>) -> Option<(&'m str, Shape<'m>)>
+pub struct Buffer { /* private fields */ }
+  impl Buffer
+  pub fn new() -> Buffer
+  pub fn remaining(&self) -> usize
+  pub fn add_data(&mut self, data: &[u8])
+  pub fn next_message(&mut self) -> Result<Option<Message>, DecodeError>
+  impl Debug for Buffer
+  impl Default for Buffer
+pub struct DecodeError(pub String);
+  impl Clone for DecodeError
+  impl Debug for DecodeError
+  impl Display for DecodeError
+  impl Eq for DecodeError
+  impl Error for DecodeError
+  impl From<DecodeError> for EventError
+  impl PartialEq for DecodeError
+  impl StructuralPartialEq for DecodeError
+pub struct EventParser<'m> { pub model: &'m ServiceModel, pub shape: Shape<'m>, pub protocol: Protocol, pub options: ParseOptions, }
+  impl EventParser<'_>
+  pub fn parse(&self, message: &Message) -> Result<Option<Value>, EventError>
+pub struct Message { pub headers: IndexMap<String, HeaderValue>, pub payload: Vec<u8>, }
+  impl Message
+  pub fn header_str(&self, name: &str) -> Option<&str>
+  pub fn is_error(&self) -> bool
+  impl Clone for Message
+  impl Debug for Message
+  impl PartialEq for Message
+  impl StructuralPartialEq for Message
+
+[awsr::protocol::json]
+pub fn do_error_parse( response: &HttpResponse, headers: &HeaderDict, ) -> Result<Map>
+pub fn error_message(body: &Value) -> Result<Value>
+pub fn parse( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<Value>
+pub fn parse_body_as_json(body: &[u8]) -> Result<Value>
+pub fn parse_error( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<ServiceError>
+pub fn sanitize_code(code: &str) -> String
+pub fn serialize( model: &ServiceModel, operation: &Operation<'_>, params: &Value, ) -> Result<HttpRequest>
+pub fn serialize_body(params: &Value, shape: &Shape<'_>) -> Result<Value>
+pub fn serialize_value(value: &Value, shape: &Shape<'_>) -> Result<Value>
+pub struct JsonParser<'o> { pub rest: bool, pub options: &'o ParseOptions, }
+  impl JsonParser<'_>
+  pub fn parse_shape(&self, shape: &Shape<'_>, value: &Value) -> Result<Value>
+
+[awsr::protocol::query]
+pub fn parse( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<Value>
+pub fn parse_error( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<ServiceError>
+pub fn serialize( model: &ServiceModel, operation: &Operation<'_>, params: &Value, ) -> Result<HttpRequest>
+
+[awsr::protocol::rest_json]
+pub enum QueryValue { One(Value), Many(Vec<Value>), }
+  impl Clone for QueryValue
+  impl Debug for QueryValue
+pub fn convert_header_value(shape: &Shape<'_>, value: &Value) -> Result<String>
+pub fn parse( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<Value>
+pub fn parse_error( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<ServiceError>
+pub fn partition(params: &Value, shape: &Shape<'_>) -> Result<Partitioned>
+pub fn render_uri_template( template: &str, params: &IndexMap<String, Value>, ) -> Result<String>
+pub fn serialize( _model: &ServiceModel, operation: &Operation<'_>, params: &Value, ) -> Result<HttpRequest>
+pub struct Partitioned { pub uri_path_kwargs: IndexMap<String, Value>, pub query_string_kwargs: IndexMap<String, QueryValue>, pub body_kwargs: Map, pub headers: IndexMap<String, String>, }
+  impl Partitioned
+  pub fn query_pairs(&self) -> Result<Vec<(String, String)>>
+  impl Debug for Partitioned
+  impl Default for Partitioned
+
+[awsr::protocol::rest_xml]
+pub fn parse( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<Value>
+pub fn parse_error( model: &ServiceModel, operation: &Operation<'_>, response: &HttpResponse, options: &ParseOptions, ) -> Result<ServiceError>
+pub fn serialize( model: &ServiceModel, operation: &Operation<'_>, params: &Value, ) -> Result<HttpRequest>
+
+[awsr::protocol::timestamp]
+pub enum WireTimestamp { Number(Value), Text(String), }
+  impl Clone for WireTimestamp
+  impl Debug for WireTimestamp
+  impl PartialEq for WireTimestamp
+  impl StructuralPartialEq for WireTimestamp
+pub fn output_value(wire: WireTimestamp, format: TimestampFormat) -> Value
+pub fn serialize(value: &Value, wire_format: &str) -> Result<Value>
+pub fn try_output_value( wire: WireTimestamp, format: TimestampFormat, ) -> Result<Value>
+pub fn utc_epoch_seconds(value: &Value) -> Result<i64>
+pub struct DateTime { pub year: i64, pub month: u32, pub day: u32, pub hour: u32, pub minute: u32, pub second: u32, pub microsecond: u32, pub offset: Option<i32>, }
+  impl DateTime
+  pub fn isoformat(&self) -> String
+  impl Clone for DateTime
+  impl Copy for DateTime
+  impl Debug for DateTime
+  impl Eq for DateTime
+  impl PartialEq for DateTime
+  impl StructuralPartialEq for DateTime
+
+[awsr::pyfmt]
+pub fn bytes_repr(b: &[u8]) -> String
+pub fn float_repr(f: f64) -> String
+pub fn is_printable(c: char) -> bool
+pub fn json_dumps_default(v: &Value) -> String
+pub fn json_dumps_indent2_ascii(v: &Value) -> String
+pub fn json_dumps_indent_ascii(v: &Value) -> String
+pub fn json_dumps_line(v: &Value) -> String
+pub fn json_dumps_pretty(v: &Value) -> String
+pub fn py_repr(v: &Value) -> String
+pub fn py_str(v: &Value) -> String
+pub fn str_repr(s: &str) -> String
+
+[awsr::session]
+pub fn content_md5(body: &[u8]) -> String
+pub fn has_streaming_input(operation: &Operation<'_>) -> bool
+pub fn hyphenize(service_id: &str) -> String
+pub fn validate_region_name(region: &str) -> Result<(), SessionError>
+pub use error::ErrorKind;
+pub use error::SessionError;
+pub struct ClientSettings { pub region: Option<String>, pub retry_mode: RetryMode, pub max_attempts: Option<u32>, pub connect_timeout: Option<Duration>, pub read_timeout: Option<Duration>, pub verify: Verify, }
+  impl Clone for ClientSettings
+  impl Debug for ClientSettings
+  impl PartialEq for ClientSettings
+  impl StructuralPartialEq for ClientSettings
+pub struct SendOutcome { pub response: HttpResponse, pub attempts: u32, pub max_attempts_reached: bool, }
+pub struct Session { /* private fields */ }
+  impl Session
+  pub fn new(globals: &GlobalArgs) -> Result<Session>
+  pub fn with_env( globals: &GlobalArgs, env: HashMap<String, String>, ) -> Result<Session, SessionError>
+  pub fn config(&self) -> &Config
+  pub fn s3_redirect_region(&self, client: u32, bucket: &str) -> Option<String>
+  pub fn set_s3_redirect_region(&self, client: u32, bucket: &str, region: &str)
+  pub fn region(&self) -> Option<String>
+  pub fn set_command(&self, cli_service: &str, cli_operation: &str)
+  pub fn set_proxied(&mut self, path: Vec<String>)
+  pub fn lineage<'p>(&self, path: &'p [&'p str]) -> &'p [&'p str]
+  pub fn client_settings(&self) -> Result<ClientSettings, SessionError>
+  pub fn validate_client_config(&self) -> Result<(), SessionError>
+  pub fn validate_timestamp_format(&self) -> Result<(), SessionError>
+  pub async fn credentials( &self, region: Option<&str>, ) -> Result<Option<Credentials>, SessionError>
+  pub async fn resolve_credentials( &self, region: Option<&str>, ) -> Result<(), SessionError>
+  pub async fn account_id( &self, region: Option<&str>, ) -> Result<Option<String>, SessionError>
+  pub fn request_url( &self, endpoint: &Endpoint, request: &HttpRequest, ) -> Result<String, SessionError>
+  pub async fn send( &self, model: &ServiceModel, operation: &Operation<'_>, endpoint: &Endpoint, request: &HttpRequest, ) -> Result<SendOutcome>
+  pub async fn send_adjusted( &self, model: &ServiceModel, operation: &Operation<'_>, endpoint: &Endpoint, request: &HttpRequest, adjust: &(dyn Fn(&mut HttpResponse) + Sync), ) -> Result<SendOutcome>
+  pub async fn send_call( &self, model: &ServiceModel, operation: &Operation<'_>, endpoint: &Endpoint, request: &HttpRequest, adjust: &(dyn Fn(&mut HttpResponse) + Sync), region: Option<&Option<String>>, redirect: &(dyn Fn(&HttpResponse) -> Result<Option<Endpoint>, SessionError> + Sync), ) -> Result<SendOutcome>
+  pub async fn send_with( &self, model: &ServiceModel, operation: &Operation<'_>, endpoint: &Endpoint, request: &HttpRequest, classify: &(dyn Fn(&HttpResponse) -> Option<String> + Sync), ) -> Result<SendOutcome>
+  impl ConfigLookup for Session
+
+[awsr::session::cache]
+pub fn cli_cache(config: &Config) -> JsonFileCache
+pub fn home_path(config: &Config, parts: &[&str]) -> PathBuf
+pub fn login_cache(config: &Config) -> JsonFileCache
+pub fn sso_cache(config: &Config) -> JsonFileCache
+pub struct JsonFileCache { /* private fields */ }
+  impl JsonFileCache
+  pub fn new(dir: impl Into<PathBuf>) -> JsonFileCache
+  pub fn dir(&self) -> &Path
+  pub fn contains(&self, key: &str) -> bool
+  pub fn get(&self, key: &str) -> Option<Value>
+  pub fn set(&self, key: &str, value: &Value) -> Result<()>
+  pub fn remove(&self, key: &str) -> Result<()>
+  impl Clone for JsonFileCache
+  impl Debug for JsonFileCache
+
+[awsr::session::client]
+pub enum ApiError { Session(SessionError), Service(Box<ServiceFailure>), }
+  impl ApiError
+  pub fn into_session_error(self) -> SessionError
+  pub fn code(&self) -> Option<&str>
+  impl Clone for ApiError
+  impl Debug for ApiError
+  impl From<SessionError> for ApiError
+pub fn percent_encode(s: &str) -> String
+pub fn percent_encode_sequence(pairs: &[(&str, String)]) -> String
+pub struct ApiClient<'a> { /* private fields */ }
+  impl<'a> ApiClient<'a>
+  pub fn new( config: &'a Config, service: &str, region: Option<String>, endpoint_url: Option<String>, credentials: Option<Credentials>, ) -> Result<ApiClient<'a>, SessionError>
+  pub fn with_features(self, features: Vec<Feature>) -> ApiClient<'a>
+  pub fn request_url( &self, operation: &str, params: &Value, ) -> Result<String, ApiError>
+  pub async fn call( &self, operation: &str, params: &Value, extra_headers: Option<HeaderHook<'_>>, ) -> Result<Value, ApiError>
+pub struct ServiceFailure { pub operation: String, pub code: String, pub message: String, pub parsed: Value, pub max_retries: Option<u32>, }
+  impl ServiceFailure
+  pub fn client_error_message(&self) -> String
+  impl Clone for ServiceFailure
+  impl Debug for ServiceFailure
+pub type HeaderHook<'a> = &'a (dyn Fn(&str) -> Vec<(String, String)> + Sync);
+
+[awsr::session::credentials]
+pub fn apply_original_ld_library_path(config: &Config, cmd: &mut Command)
+pub fn child_env(name: &str) -> Option<String>
+pub fn env_bearer_token(config: &Config, signing_name: &str) -> Option<String>
+pub fn env_credentials( config: &Config, ) -> Result<Option<Credentials>, SessionError>
+pub fn invalidate_cli_cache(config: &Config, cache_key: &str, access_key: &str)
+pub fn is_nonrecoverable_refresh_error(method: &str, err: &SessionError) -> bool
+pub async fn load_credentials( config: &Config, region: Option<&str>, sources: Option<&SourceCache>, ) -> Result<Option<LoadedCredentials>, SessionError>
+pub async fn load_deferred_credentials( config: &Config, region: Option<&str>, sources: Option<&SourceCache>, ) -> Result<Option<LoadedCredentials>, SessionError>
+pub fn preflight(config: &Config) -> Result<(), SessionError>
+pub async fn refresh_credentials( config: &Config, region: Option<&str>, sources: Option<&SourceCache>, bypass_access_key: &str, ) -> Result<Option<LoadedCredentials>, SessionError>
+pub async fn resolve_token( config: &Config, signing_name: &str, region: Option<&str>, ) -> Result<Option<String>, SessionError>
+pub fn set_child_env(name: &str, value: &str)
+pub fn token_from_environment( config: &Config, signing_name: &str, ) -> Option<String>
+pub struct LoadedCredentials { pub credentials: Credentials, pub method: &'static str, pub expiry: Option<PyDateTime>, pub account_id: Option<String>, pub deferred: bool, pub cache_key: Option<String>, }
+  impl LoadedCredentials
+  pub fn is_resilient(&self) -> bool
+  impl Clone for LoadedCredentials
+  impl Debug for LoadedCredentials
+  impl PartialEq for LoadedCredentials
+  impl StructuralPartialEq for LoadedCredentials
+pub type SourceCache = Mutex<HashMap<String, (LoadedCredentials, Vec<Feature>)>>;
+
+[awsr::session::error]
+pub enum ErrorKind {  ProfileNotFound, ConfigParse, InvalidConfig, InvalidRegion, NoCredentials, NoRegion, PartialCredentials, NoAuthToken, CredentialProvider, Signature, Connection, ConnectTimeout, ReadTimeout, ConnectionClosed, Ssl, Proxy, HttpClient, General, ServiceError, Configuration, ParamValidation, }
+  impl Clone for ErrorKind
+  impl Copy for ErrorKind
+  impl Debug for ErrorKind
+  impl Eq for ErrorKind
+  impl PartialEq for ErrorKind
+  impl StructuralPartialEq for ErrorKind
+pub fn py_int(value: &str) -> Result<i64, SessionError>
+pub fn py_repr_str(s: &str) -> String
+pub struct SessionError { pub kind: ErrorKind, pub message: String, pub deferred: bool, }
+  impl SessionError
+  pub fn new(kind: ErrorKind, message: impl Into<String>) -> SessionError
+  pub fn into_deferred(self) -> SessionError
+  pub fn profile_not_found(profile: &str) -> SessionError
+  pub fn config_parse(path: &str) -> SessionError
+  pub fn no_credentials() -> SessionError
+  pub fn is_retryable(&self) -> bool
+  pub fn is_timeout(&self) -> bool
+  pub fn exit_code(&self) -> ExitCode
+  pub fn error_info(&self) -> Option<(String, String)>
+  pub fn render(&self, error_format: &str) -> String
+  pub fn to_cli_error(&self) -> CliError
+  impl Clone for SessionError
+  impl Debug for SessionError
+  impl Display for SessionError
+  impl Eq for SessionError
+  impl Error for SessionError
+  impl From<SessionError> for ApiError
+  impl From<SessionError> for CliError
+  impl PartialEq for SessionError
+  impl StructuralPartialEq for SessionError
+
+[awsr::session::http]
+pub enum Verify { Default, Off, Bundle(String), }
+  impl Clone for Verify
+  impl Debug for Verify
+  impl Eq for Verify
+  impl PartialEq for Verify
+  impl StructuralPartialEq for Verify
+pub fn proxy_for(url: &str, env: &HashMap<String, String>) -> Option<Proxy>
+pub fn set_body_sink(sink: Option<BodySink>)
+pub struct HttpClient { /* private fields */ }
+  impl HttpClient
+  pub fn new(config: HttpConfig) -> Result<HttpClient, SessionError>
+  pub async fn send( &self, method: &str, url: &str, headers: &[(String, String)], body: &[u8], ) -> Result<HttpResponse, SessionError>
+  impl Debug for HttpClient
+pub struct HttpConfig { pub verify: Verify, pub connect_timeout: Option<Duration>, pub read_timeout: Option<Duration>, pub env: HashMap<String, String>, pub proxy_use_forwarding_for_https: bool, }
+  impl Clone for HttpConfig
+  impl Debug for HttpConfig
+pub struct Proxy { pub url: String, pub host: String, pub port: u16, pub scheme: String, pub authorization: Option<String>, }
+  impl Clone for Proxy
+  impl Debug for Proxy
+  impl Eq for Proxy
+  impl PartialEq for Proxy
+  impl StructuralPartialEq for Proxy
+pub type BodySink = Box<dyn FnMut(&[u8]) + Send>;
+
+[awsr::session::imds]
+pub fn check_endpoint(config: &Config) -> Result<(), SessionError>
+pub fn fetch_region(config: &Config) -> Result<Option<String>, SessionError>
+pub async fn fetch_role_credentials( config: &Config, ) -> Result<Option<RoleCredentials>, SessionError>
+pub struct RoleCredentials { pub access_key: String, pub secret_key: String, pub token: String, pub expiry_time: Option<String>, }
+
+[awsr::session::login_token]
+pub const FEATURES: [Feature; 2];
+pub fn cache_key(session_name: &str) -> String
+pub fn cached_login_credentials( config: &Config, session_name: &str, ) -> Result<LoginCredentials, SessionError>
+pub fn load_token(cache: &JsonFileCache, session_name: &str) -> Option<Value>
+pub async fn login_credentials( config: &Config, session_name: &str, invalidated_access_key: Option<&str>, ) -> Result<LoginCredentials, SessionError>
+pub fn save_token(cache: &JsonFileCache, session_name: &str, token: &Value)
+pub struct DpopKey(/* private fields */);
+  impl DpopKey
+  pub fn generate() -> DpopKey
+  pub fn from_der(der: &[u8]) -> Option<DpopKey>
+  pub fn to_sec1_der(&self) -> Vec<u8>
+  pub fn to_pem(&self) -> String
+  pub fn from_pem(pem: &str) -> Result<DpopKey, String>
+  pub fn dpop_header(&self, uri: &str) -> String
+pub struct LoginCredentials { pub access_key: String, pub secret_key: String, pub token: String, pub expiry: String, pub account_id: Option<String>, }
+
+[awsr::session::prompt]
+pub enum PromptError { InputEof, PtkEof, Interrupted, }
+  impl PromptError
+  pub fn message(&self) -> &'static str
+  impl Clone for PromptError
+  impl Debug for PromptError
+  impl Eq for PromptError
+  impl PartialEq for PromptError
+  impl StructuralPartialEq for PromptError
+pub fn getpass(prompt: &str) -> Result<String, PromptError>
+pub fn input(prompt: &str) -> Result<String, PromptError>
+pub fn ptk_prompt(prompt: &str) -> Result<String, PromptError>
+pub fn select_menu(items: &[String]) -> Result<usize, PromptError>
+
+[awsr::session::pydatetime]
+pub fn utc_after(seconds: i64) -> String
+pub fn utc_from_timestamp(ts: f64) -> String
+pub struct PyDateTime { pub naive: NaiveDateTime, pub offset: Option<FixedOffset>, }
+  impl PyDateTime
+  pub fn from_utc(dt: DateTime<Utc>) -> PyDateTime
+  pub fn parse(s: &str) -> Option<PyDateTime>
+  pub fn to_utc(&self) -> DateTime<Utc>
+  pub fn seconds_remaining(&self) -> f64
+  pub fn isoformat(&self) -> String
+  impl Clone for PyDateTime
+  impl Copy for PyDateTime
+  impl Debug for PyDateTime
+  impl Eq for PyDateTime
+  impl PartialEq for PyDateTime
+  impl StructuralPartialEq for PyDateTime
+
+[awsr::session::retry]
+pub const DEFAULT_MAX_ATTEMPTS: u32 = 3;
+pub const INVALID_CREDENTIAL_ERROR_CODES: &[&str];
+pub const THROTTLED_ERROR_CODES: &[&str];
+pub const THROTTLING_STATUS_CODES: &[u16];
+pub const TRANSIENT_ERROR_CODES: &[&str];
+pub const TRANSIENT_STATUS_CODES: &[u16];
+pub enum RetryMode { Standard, Adaptive, }
+  impl RetryMode
+  pub fn as_str(&self) -> &'static str
+  impl Clone for RetryMode
+  impl Copy for RetryMode
+  impl Debug for RetryMode
+  impl Eq for RetryMode
+  impl PartialEq for RetryMode
+  impl StructuralPartialEq for RetryMode
+pub fn is_retryable(response: &HttpResponse, error_code: Option<&str>) -> bool
+pub fn modeled_errors(operation: &Operation<'_>) -> Vec<(String, Option<bool>)>
+pub struct AttemptOutcome<'a> { pub attempt: u32, pub response: Option<&'a HttpResponse>, pub error_code: Option<&'a str>, pub exception: Option<&'a SessionError>, }
+pub struct RetryDecision { pub delay: Option<Duration>, pub max_attempts_reached: bool, pub quota_reached: bool, }
+  impl Clone for RetryDecision
+  impl Copy for RetryDecision
+  impl Debug for RetryDecision
+  impl PartialEq for RetryDecision
+  impl StructuralPartialEq for RetryDecision
+pub struct RetryPolicy { pub max_attempts: u32, pub service_name: String, pub service_id: String, pub operation_name: String, pub modeled: Vec<(String, Option<bool>)>, }
+  impl RetryPolicy
+  pub fn is_invalid_credential(&self, code: Option<&str>) -> bool
+  pub fn is_throttling(&self, o: &AttemptOutcome<'_>) -> bool
+  impl Clone for RetryPolicy
+  impl Debug for RetryPolicy
+pub struct RetryState { pub mode: RetryMode, /* private fields */ }
+  impl RetryState
+  pub fn new(mode: RetryMode) -> RetryState
+  pub fn max_attempts(configured: Option<u32>, service_id: &str) -> u32
+  pub fn needs_retry( &self, policy: &RetryPolicy, outcome: &AttemptOutcome<'_>, quota_capacity: &mut Option<u32>, ) -> RetryDecision
+  pub fn release(&self, status: u16, quota_capacity: Option<u32>)
+  pub fn before_send(&self) -> Option<Duration>
+  pub fn available_quota(&self) -> u32
+  impl Debug for RetryState
+
+[awsr::session::sign]
+pub const EMPTY_SHA256_HASH: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+pub const S3_SIGNING_NAMES: &[&str];
+pub const SIGNED_HEADERS_BLACKLIST: &[&str];
+pub const STREAMING_UNSIGNED_PAYLOAD_TRAILER: &str = "STREAMING-UNSIGNED-PAYLOAD-TRAILER";
+pub const UNSIGNED_PAYLOAD: &str = "UNSIGNED-PAYLOAD";
+pub enum SignatureVersion { Unsigned, V4 { s3: bool, }, V4a { s3: bool, }, V2, Bearer, Other(String), }
+  impl SignatureVersion
+  pub fn from_name(name: &str) -> SignatureVersion
+  impl Clone for SignatureVersion
+  impl Debug for SignatureVersion
+  impl Eq for SignatureVersion
+  impl PartialEq for SignatureVersion
+  impl StructuralPartialEq for SignatureVersion
+pub fn choose_signer( inputs: &AuthInputs<'_>, ) -> Result<SignerChoice, SessionError>
+pub fn normalize_url_path(path: &str) -> String
+pub fn resolve_auth_scheme_preference( preference: &[String], auth_options: &[String], ) -> Result<String, SessionError>
+pub fn resolve_auth_type(auth: &[String]) -> Result<String, SessionError>
+pub struct AuthInputs<'a> { pub service_name: &'a str, pub endpoint_prefix: &'a str, pub signing_name: &'a str, pub service_id: &'a str, pub operation_name: &'a str, pub service_auth: Option<Vec<String>>, pub service_signature_version: Option<String>, pub operation_auth: Option<Vec<String>>, pub operation_authtype: Option<String>, pub unsigned_payload: bool, pub auth_schemes: Option<&'a Value>, pub no_sign_request: bool, pub configured_signature_version: Option<String>, pub auth_scheme_preference: Option<String>, pub sigv4a_signing_region_set: Option<String>, pub region: Option<String>, }
+  impl<'a> Clone for AuthInputs<'a>
+  impl<'a> Debug for AuthInputs<'a>
+  impl<'a> Default for AuthInputs<'a>
+pub struct Credentials { pub access_key: String, pub secret_key: String, pub token: Option<String>, }
+  impl Clone for Credentials
+  impl Debug for Credentials
+  impl Eq for Credentials
+  impl PartialEq for Credentials
+  impl StructuralPartialEq for Credentials
+pub struct PayloadContext { pub payload_signing_enabled: bool, pub has_streaming_input: bool, pub s3_payload_signing_enabled: Option<bool>, pub checksum_in_trailer: bool, pub checksum_header: Option<String>, }
+  impl Clone for PayloadContext
+  impl Debug for PayloadContext
+  impl Default for PayloadContext
+  impl Eq for PayloadContext
+  impl PartialEq for PayloadContext
+  impl StructuralPartialEq for PayloadContext
+pub struct SigV2 { pub credentials: Credentials, }
+  impl SigV2
+  pub fn add_auth(&self, req: &mut SignableRequest, now: DateTime<Utc>)
+  impl Clone for SigV2
+  impl Debug for SigV2
+pub struct SigV4 { pub credentials: Credentials, pub service_name: String, pub region_name: String, pub s3: bool, }
+  impl SigV4
+  pub fn canonical_request( &self, req: &SignableRequest, ctx: &PayloadContext, ) -> String
+  pub fn string_to_sign(&self, timestamp: &str, canonical_request: &str) -> String
+  pub fn signature(&self, timestamp: &str, string_to_sign: &str) -> String
+  pub fn add_auth( &self, req: &mut SignableRequest, ctx: &PayloadContext, now: DateTime<Utc>, )
+pub struct SigV4a { pub credentials: Credentials, pub service_name: String, pub region_set: String, pub s3: bool, }
+  impl SigV4a
+  pub fn add_auth( &self, req: &mut SignableRequest, ctx: &PayloadContext, now: DateTime<Utc>, ) -> Result<(), SessionError>
+  impl Clone for SigV4a
+  impl Debug for SigV4a
+pub struct SignableRequest { pub method: String, pub url: String, pub headers: Vec<(String, String)>, pub body: Vec<u8>, }
+  impl Clone for SignableRequest
+  impl Debug for SignableRequest
+  impl Eq for SignableRequest
+  impl PartialEq for SignableRequest
+  impl StructuralPartialEq for SignableRequest
+pub struct SignerChoice { pub version: SignatureVersion, pub signing_name: String, pub region: Option<String>, pub payload_signing_enabled: bool, }
+  impl Clone for SignerChoice
+  impl Debug for SignerChoice
+  impl Eq for SignerChoice
+  impl PartialEq for SignerChoice
+  impl StructuralPartialEq for SignerChoice
+
+[awsr::session::sign::headers]
+pub fn contains(h: &[(String, String)], name: &str) -> bool
+pub fn get<'a>(h: &'a [(String, String)], name: &str) -> Option<&'a str>
+pub fn remove(h: &mut Vec<(String, String)>, name: &str)
+pub fn replace(h: &mut Vec<(String, String)>, name: &str, value: &str)
+pub fn set(h: &mut Vec<(String, String)>, name: &str, value: &str)
+
+[awsr::session::sso_token]
+pub fn load_token( cache: &JsonFileCache, start_url: &str, session_name: Option<&str>, ) -> Result<Value, SessionError>
+pub fn registration_cache_key( start_url: &str, region: &str, scopes: Option<&[String]>, session_name: Option<&str>, ) -> String
+pub async fn sso_bearer_token( config: &Config, profile_name: &str, ) -> Result<Option<String>, SessionError>
+pub fn token_cache_key(start_url: &str, session_name: Option<&str>) -> String
+
+[awsr::session::url]
+pub fn percent_encode(s: &str) -> String
+pub fn percent_encode_sequence(pairs: &[(String, String)]) -> String
+pub fn quote(s: &str, safe: &str) -> String
+pub fn quote_bytes(bytes: &[u8], safe: &str) -> String
+pub fn request_url( endpoint_url: &str, url_path: &str, query: &[(String, String)], host_prefix: Option<&str>, ) -> String
+pub fn urljoin( endpoint_url: &str, url_path: &str, host_prefix: Option<&str>, ) -> String
+pub fn urlsplit(url: &str) -> SplitUrl
+pub fn urlunsplit(p: &SplitUrl) -> String
+pub struct SplitUrl { pub scheme: String, pub netloc: String, pub path: String, pub query: String, pub fragment: String, }
+  impl Clone for SplitUrl
+  impl Debug for SplitUrl
+  impl Default for SplitUrl
+  impl Eq for SplitUrl
+  impl PartialEq for SplitUrl
+  impl StructuralPartialEq for SplitUrl
+pub struct UrlParts { pub scheme: String, pub hostname: String, pub port: Option<u16>, pub target: String, pub path: String, pub query: String, }
+  impl UrlParts
+  pub fn parse(url: &str) -> Option<UrlParts>
+  pub fn default_port(&self) -> u16
+  pub fn effective_port(&self) -> u16
+  pub fn host_header(&self) -> String
+  impl Clone for UrlParts
+  impl Debug for UrlParts
+  impl Eq for UrlParts
+  impl PartialEq for UrlParts
+  impl StructuralPartialEq for UrlParts
+
+[awsr::session::useragent]
+pub enum Feature {  AgenticCallerClaudeCode, Paginator, Waiter, RetryModeStandard, RetryModeAdaptive, EndpointOverride, FlexibleChecksumsReqWhenSupported, FlexibleChecksumsResWhenSupported, FlexibleChecksumsReqWhenRequired, FlexibleChecksumsResWhenRequired, CredentialsCode, CredentialsEnvVars, CredentialsEnvVarsStsWebIdToken, CredentialsStsAssumeRole, CredentialsStsAssumeRoleWebId, CredentialsProfile, CredentialsProfileSourceProfile, CredentialsProfileNamedProvider, CredentialsProfileStsWebIdToken, CredentialsProfileSso, CredentialsSso, CredentialsProfileSsoLegacy, CredentialsSsoLegacy, CredentialsProfileProcess, CredentialsProcess, CredentialsBoto2ConfigFile, CredentialsHttp, CredentialsImds, CredentialsProfileLogin, CredentialsLogin, Sigv4aSigning, BearerServiceEnvVars, S3Transfer, S3TransferClassicExplicit, S3TransferClassicAuto, S3Redirect, ProtocolRpcV2Cbor, GzipRequestCompression, AccountIdModePreferred, AccountIdModeDisabled, AccountIdModeRequired, ResolvedAccountId, FlexibleChecksumsReqCrc32, FlexibleChecksumsReqCrc32c, FlexibleChecksumsReqCrc64, FlexibleChecksumsReqSha1, FlexibleChecksumsReqSha256, FlexibleChecksumsReqMd5, FlexibleChecksumsReqSha512, FlexibleChecksumsReqXxhash3, FlexibleChecksumsReqXxhash64, FlexibleChecksumsReqXxhash128, SsoLoginVanityUrl, LoginSameDevice, LoginCrossDevice, }
+  impl Feature
+  pub fn code(&self) -> &'static str
+  impl Clone for Feature
+  impl Copy for Feature
+  impl Debug for Feature
+  impl Eq for Feature
+  impl Ord for Feature
+  impl PartialEq for Feature
+  impl PartialOrd for Feature
+  impl StructuralPartialEq for Feature
+pub fn checksum_algorithm(name: &str) -> Option<Feature>
+pub fn claim_credential_client() -> bool
+pub fn command() -> Option<String>
+pub fn command_credentials() -> bool
+pub fn context() -> Vec<Feature>
+pub fn credential_client() -> bool
+pub fn load_credentials_in_command()
+pub fn register(features: &[Feature])
+pub fn register_command(features: &[Feature])
+pub fn register_context(feature: Feature)
+pub fn registered() -> Vec<Feature>
+pub fn sanitize(raw: &str, allow_hash: bool) -> String
+pub fn session_id() -> &'static str
+pub fn set_command(command: String)
+pub struct ContextGuard { /* private fields */ }
+  impl ContextGuard
+  pub fn new(features: &[Feature]) -> ContextGuard
+  pub fn without_credential_features(self) -> ContextGuard
+  impl Drop for ContextGuard
+pub struct UserAgent { pub cli_version: String, pub execution_env: Option<String>, pub features: Vec<Feature>, pub retry_mode: Option<String>, pub app_id: Option<String>, pub session_id: String, pub command: Option<String>, }
+  impl UserAgent
+  pub fn to_header(&self) -> String
+  impl Clone for UserAgent
+  impl Debug for UserAgent
+  impl Default for UserAgent
+
+[awsr::value]
+pub enum Value { Null, Bool(bool), Int(BigInt), Float(f64), Str(String), Bytes(Vec<u8>), List(Vec<Value>), Map(Map), }
+  impl Value
+  pub fn map() -> Value
+  pub fn int(v: i64) -> Value
+  pub fn str(v: impl Into<String>) -> Value
+  pub fn as_map(&self) -> Option<&Map>
+  pub fn as_map_mut(&mut self) -> Option<&mut Map>
+  pub fn as_list(&self) -> Option<&Vec<Value>>
+  pub fn as_str(&self) -> Option<&str>
+  pub fn as_i64(&self) -> Option<i64>
+  pub fn get(&self, key: &str) -> Option<&Value>
+  pub fn is_scalar(&self) -> bool
+  pub fn is_truthy(&self) -> bool
+  pub fn from_node(v: &Node) -> Value
+  pub fn from_json(v: &Value) -> Value
+  pub fn parse_json(text: &str) -> Result<Value, Error>
+  impl Clone for Value
+  impl Debug for Value
+  impl Default for Value
+  impl PartialEq for Value
+  impl StructuralPartialEq for Value
+pub fn number_from_lexeme(lexeme: &str) -> Value
+pub type Map = IndexMap<String, Value>;
+
+[awsr::waiter]
+pub const WAITER_FAILURE_EXIT_CODE: i32 = 255;
+pub enum WaitOutcome { Success, Failed(String), }
+  impl WaitOutcome
+  pub fn exit_code(&self) -> i32
+  pub fn stderr(&self) -> Option<String>
+pub async fn wait( name: &str, config: &Map<String, Value>, params: &Value, poll: &mut PollFn<'_>, ) -> Result<WaitOutcome>
+pub fn waiter_state_description(config: &Map<String, Value>) -> String
+pub struct WaiterConfigError(pub String);
+  impl Clone for WaiterConfigError
+  impl Debug for WaiterConfigError
+  impl Display for WaiterConfigError
+  impl Error for WaiterConfigError
+  impl PartialEq for WaiterConfigError
+  impl StructuralPartialEq for WaiterConfigError
+pub type PollFn<'a> = dyn FnMut(&Value) -> Result<Value> + 'a;
+
+[awsr_models]
+pub const DIR: &str = "$REPO/models";
+
+[awsr_models_services_a_l]
+pub const DIR: &str = "$REPO/models/services-a-l";
+
+[awsr_models_services_m_z]
+pub const DIR: &str = "$REPO/models/services-m-z";

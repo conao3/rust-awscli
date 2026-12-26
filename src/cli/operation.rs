@@ -113,17 +113,6 @@ pub(crate) fn format_unknown_options_error(unknown: &[String], candidates: &[Str
     msg
 }
 
-fn ns_value(v: &NsVal) -> Value {
-    match v {
-        NsVal::None | NsVal::NotSpecified => Value::Null,
-        NsVal::Bool(b) => Value::Bool(*b),
-        NsVal::Str(s) => Value::Str(s.clone()),
-        NsVal::Int(i) => Value::Int(i.clone()),
-        NsVal::Float(f) => Value::Float(*f),
-        NsVal::List(l) => Value::List(l.iter().map(ns_value).collect()),
-    }
-}
-
 /// `OverrideRequiredArgsArgument.override_required_args` for
 /// `--cli-input-json`, `--cli-input-yaml`, and `--generate-cli-skeleton`.
 fn override_required_args(table: &mut ArgTable<'_>, args: &[String]) -> bool {
@@ -289,7 +278,7 @@ pub(crate) fn run_with<'m>(
         let Some(raw) = ns.get(&py) else { continue };
         let raw_value = match raw {
             NsVal::NotSpecified => None,
-            v => Some(ns_value(v)),
+            v => Some(v.to_value()),
         };
         let value = match &raw_value {
             Some(v) => match load_cli_arg(&arg.cli_name(), v)? {

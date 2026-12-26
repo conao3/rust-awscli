@@ -47,7 +47,7 @@ pub struct ParseError;
 pub enum LoadError {
     /// `ConfigNotFound`: the path is not a regular file.
     NotFound(String),
-    /// `ConfigParseError`: "Unable to parse config file: <path>".
+    /// `ConfigParseError`: `Unable to parse config file: <path>`.
     Parse(String),
 }
 

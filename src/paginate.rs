@@ -8,7 +8,7 @@ use num_traits::ToPrimitive;
 use crate::bjson::{Node, Obj};
 use crate::jmes;
 use crate::model::Operation;
-use crate::pyfmt;
+use crate::pyfmt::{self, py_type_name as type_name};
 use crate::value::{Map, Value};
 
 /// User-facing pagination options (`--starting-token`, `--max-items`,
@@ -112,19 +112,6 @@ impl Expr {
             }
             None => self.compiled.as_ref().unwrap().search(data),
         }
-    }
-}
-
-fn type_name(v: &Value) -> &'static str {
-    match v {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Int(_) => "int",
-        Value::Float(_) => "float",
-        Value::Str(_) => "str",
-        Value::Bytes(_) => "bytes",
-        Value::List(_) => "list",
-        Value::Map(_) => "dict",
     }
 }
 

@@ -79,7 +79,7 @@ jobs:
           sed -n 's/^port //p' "$RUNNER_TEMP/classified.txt" >"$RUNNER_TEMP/port.txt"
           cat "$RUNNER_TEMP/port.txt"
           git status --porcelain --untracked-files=all -- models/services-a-l models/services-m-z \
-            | awk '{print $2}' | grep '\.json\.zst$' | xargs -r -n 1 basename | sed 's/\.json\.zst$//' | sort >"$RUNNER_TEMP/services.txt"
+            | awk '$2 ~ /\.json\.zst$/ {print $2}' | xargs -r -n 1 basename | sed 's/\.json\.zst$//' | sort >"$RUNNER_TEMP/services.txt"
           tr -d ' \n' <src/cli/tables.rs | grep -oE '\("[^"]*",Some\("[^"]*"\),?\)' | sed -E 's/\("([^"]*)",Some\("([^"]*)"\),?\)/\2 \1/' \
             | awk 'NR == FNR { s[$1]; next } $1 in s { print $2 }' "$RUNNER_TEMP/services.txt" - \
             | { cat; sed -n 's/^help //p' "$RUNNER_TEMP/classified.txt"; } | sort -u >"$RUNNER_TEMP/commands.txt"
@@ -90,8 +90,13 @@ jobs:
         run: |
           nix develop --command bash -euxo pipefail -o posix -c '
             cargo build --release
-            cargo run -q --release -p awsr-difftest -- corpus --awsr-bin target/release/awsr --seeds 4 --formats json,text,table \
-              $(sed "s/^/--service /" "$RUNNER_TEMP/services.txt") 2>"$RUNNER_TEMP/difftest.err" | tee "$RUNNER_TEMP/difftest.log"
+            # Without --service the corpus covers every service.
+            if [ -s "$RUNNER_TEMP/services.txt" ]; then
+              cargo run -q --release -p awsr-difftest -- corpus --awsr-bin target/release/awsr --seeds 4 --formats json,text,table \
+                $(sed "s/^/--service /" "$RUNNER_TEMP/services.txt") 2>"$RUNNER_TEMP/difftest.err" | tee "$RUNNER_TEMP/difftest.log"
+            else
+              echo "No service model changed." | tee "$RUNNER_TEMP/difftest.log"
+            fi
           '
       - if: steps.target.outputs.update
         id: help

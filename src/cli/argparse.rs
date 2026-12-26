@@ -13,6 +13,7 @@ use regex::Regex;
 use super::difflib::get_close_matches;
 use super::pynum;
 use crate::pyfmt::str_repr;
+use crate::value::Value;
 
 /// `nargs` of an action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +65,18 @@ pub(crate) enum NsVal {
 }
 
 impl NsVal {
+    /// The parsed value as a [`Value`]; an absent one is `None`.
+    pub(crate) fn to_value(&self) -> Value {
+        match self {
+            NsVal::None | NsVal::NotSpecified => Value::Null,
+            NsVal::Bool(b) => Value::Bool(*b),
+            NsVal::Str(s) => Value::Str(s.clone()),
+            NsVal::Int(i) => Value::Int(i.clone()),
+            NsVal::Float(f) => Value::Float(*f),
+            NsVal::List(l) => Value::List(l.iter().map(NsVal::to_value).collect()),
+        }
+    }
+
     pub(crate) fn is_none(&self) -> bool {
         matches!(self, NsVal::None)
     }

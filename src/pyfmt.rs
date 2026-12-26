@@ -7,6 +7,20 @@ use crate::value::Value;
 
 mod printable_table;
 
+/// Python's `type(v).__name__`.
+pub(crate) fn py_type_name(v: &Value) -> &'static str {
+    match v {
+        Value::Null => "NoneType",
+        Value::Bool(_) => "bool",
+        Value::Int(_) => "int",
+        Value::Float(_) => "float",
+        Value::Str(_) => "str",
+        Value::Bytes(_) => "bytes",
+        Value::List(_) => "list",
+        Value::Map(_) => "dict",
+    }
+}
+
 /// Python `repr(float)` / `str(float)` (they are identical in Python 3):
 /// shortest round-trip digits, exponent form `1e-05` / `1e+16` outside
 /// `1e-4 <= |x| < 1e16`, `.0` kept for integral values, `nan`, `inf`,

@@ -10,6 +10,7 @@ use anyhow::Result;
 use super::{PythonError, key_error, unquote};
 use crate::model::Shape;
 use crate::protocol::common::b64decode;
+use crate::pyfmt::py_type_name;
 use crate::value::{Map, Value};
 
 /// `json_decode_policies`: every `policyDocumentType` string in the
@@ -110,19 +111,6 @@ fn items(v: &Value) -> Result<&[Value]> {
         other => {
             Err(PythonError(format!("'{}' object is not iterable", py_type_name(other))).into())
         }
-    }
-}
-
-fn py_type_name(v: &Value) -> &'static str {
-    match v {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Int(_) => "int",
-        Value::Float(_) => "float",
-        Value::Str(_) => "str",
-        Value::Bytes(_) => "bytes",
-        Value::List(_) => "list",
-        Value::Map(_) => "dict",
     }
 }
 

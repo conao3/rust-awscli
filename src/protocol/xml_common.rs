@@ -16,7 +16,7 @@ use quick_xml::reader::Reader;
 
 use crate::history::xmlrole::{Tok, scan_end_tag, scan_ref, scan_start_tag};
 use crate::model::{ServiceModel, Shape};
-use crate::protocol::common::b64decode;
+use crate::protocol::common::{b64decode, is_generic_error_response};
 use crate::protocol::timestamp::{self, WireTimestamp};
 use crate::protocol::{HttpRequest, HttpResponse, ParseOptions, ServiceError};
 use crate::value::{Map, Value};
@@ -1927,15 +1927,6 @@ fn merge_dicts(dict1: &mut Map, dict2: Map) {
             }
         }
     }
-}
-
-/// `ResponseParser._is_generic_error_response`.
-fn is_generic_error_response(response: &HttpResponse) -> bool {
-    if response.status < 500 {
-        return false;
-    }
-    let body = response.body.trim_ascii();
-    body.is_empty() || body.starts_with(b"<html>")
 }
 
 /// `ResponseParser._do_generic_error_parse`.

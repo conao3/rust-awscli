@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 use super::exec::{self, Client};
 use super::presign;
 use crate::cli::OperationHooks;
+use crate::debuglog::list_repr;
 use crate::driver::Context;
 use crate::error::{CliError, ExitCode};
 use crate::pyfmt::{json_dumps_default, str_repr};
@@ -62,17 +63,6 @@ fn meets_requirement(version: &str, min: &str, inclusive: bool) -> bool {
         }
     }
     if inclusive { a >= b } else { a > b }
-}
-
-fn list_repr(items: &[String]) -> String {
-    format!(
-        "[{}]",
-        items
-            .iter()
-            .map(|s| str_repr(s))
-            .collect::<Vec<_>>()
-            .join(", ")
-    )
 }
 
 fn os_error(ctx: &Context, e: &std::io::Error) -> CliError {

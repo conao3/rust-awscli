@@ -18,6 +18,13 @@ FILTER=${1:-}
 rm -rf "$WORK"
 mkdir -p "$WORK"
 touch "$WORK/stub.log" "$WORK/stub-multi.log" "$WORK/stub-many.log" "$WORK/stub-home.log"
+accepts() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+for port in "$PORT" "$((PORT + 1))" "$((PORT + 2))" "$((PORT + 3))"; do
+  if accepts "$port"; then
+    echo "Port $port is in use." >&2
+    exit 1
+  fi
+done
 python3 "$ROOT/difftest/scripts/credstub.py" "$PORT" "$WORK/stub.log" &
 STUB=$!
 # Stubs with several accounts and roles for the configure sso menus.
@@ -29,7 +36,21 @@ STUB_MANY=$!
 CREDSTUB_HOME_REGION=eu-west-1 python3 "$ROOT/difftest/scripts/credstub.py" "$((PORT + 3))" "$WORK/stub-home.log" &
 STUB_HOME=$!
 trap 'kill $STUB $STUB_MULTI $STUB_MANY $STUB_HOME 2>/dev/null' EXIT
-sleep 0.5
+# Wait until every stub accepts a connection, without sending a request.
+wait_stub() {
+  local pid=$1 port=$2
+  for _ in $(seq 200); do
+    if ! kill -0 "$pid"; then break; fi
+    if accepts "$port"; then return; fi
+    sleep 0.05
+  done
+  echo "The stub on port $port did not start." >&2
+  exit 1
+}
+wait_stub "$STUB" "$PORT"
+wait_stub "$STUB_MULTI" "$((PORT + 1))"
+wait_stub "$STUB_MANY" "$((PORT + 2))"
+wait_stub "$STUB_HOME" "$((PORT + 3))"
 STUBURL=http://127.0.0.1:$PORT
 pass=0
 failed=0

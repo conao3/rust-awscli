@@ -27,6 +27,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           cache-bin: false
@@ -45,5 +49,6 @@ jobs:
         run: echo "drv=$(basename "$(nix eval --raw .#awsr-without-help-pages.cargoArtifacts.drvPath)")" >>"$GITHUB_OUTPUT"
       - uses: nix-community/cache-nix-action@v7.0.2
         with:
-          primary-key: nix-${{ runner.os }}-${{ steps.deps.outputs.drv }}
+          primary-key: nix-build-${{ runner.os }}-${{ steps.deps.outputs.drv }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - run: nix build .#awsr-without-help-pages

@@ -60,6 +60,11 @@ jobs:
           } >>"$GITHUB_OUTPUT"
       - if: steps.target.outputs.update
         uses: cachix/install-nix-action@v32.1.1
+      - uses: nix-community/cache-nix-action@v7.0.2
+        if: steps.target.outputs.update
+        with:
+          primary-key: nix-reference-update-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
       - if: steps.target.outputs.update
         id: old
         run: echo "src=$(nix develop --command printenv AWSR_REFERENCE_SRC)" >>"$GITHUB_OUTPUT"

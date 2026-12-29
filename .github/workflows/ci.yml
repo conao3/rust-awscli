@@ -46,9 +46,7 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
       - id: deps
-        run: |
-          echo "drv=$(basename "$(nix eval --raw .#awsr-without-help-pages.cargoArtifacts.drvPath)")" >>"$GITHUB_OUTPUT"
-          sudo systemctl stop nix-daemon.service
+        run: echo "drv=$(basename "$(nix eval --store "local?root=$RUNNER_TEMP/eval-store" --raw .#awsr-without-help-pages.cargoArtifacts.drvPath)")" >>"$GITHUB_OUTPUT"
       - uses: nix-community/cache-nix-action@v7.0.2
         with:
           primary-key: nix-build-${{ runner.os }}-${{ steps.deps.outputs.drv }}

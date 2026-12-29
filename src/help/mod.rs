@@ -923,8 +923,8 @@ mod tests {
                 include_str!("testdata/help-topics.rst"),
             ),
             (
-                HelpRequest::Wait("proton".to_string()),
-                include_str!("testdata/proton-wait.rst"),
+                HelpRequest::Wait("ec2".to_string()),
+                include_str!("testdata/ec2-wait.rst"),
             ),
             (
                 HelpRequest::Operation {

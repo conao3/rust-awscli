@@ -454,7 +454,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "connect",
-        "02f9579ede43f281f516ff69612bce5a99edbd7b50dbbed07c6464ff82e5a876",
+        "9bdb9a9bc04244a214f2517e7aacd09b223bf28e5eba89c57b1b1b5dd258060b",
     ),
     (
         "connect-contact-lens",
@@ -953,6 +953,10 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
         "8b1acd37c62c287cb9c41db8ff3a653300468e8b8d4fe875ffef4ea34b703c7e",
     ),
     (
+        "kiro-admin",
+        "32c55a104e94857a3c7167ecda287183b8bcf98507cb62e1ea3eabc9599d8036",
+    ),
+    (
         "kms",
         "568fd8937ed2b9c7a5fdc51dabfc23a5eda4f26fa6ea7d91054c7a458520f47e",
     ),
@@ -1019,10 +1023,6 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     (
         "logs",
         "14252c3fc5ef850c300b8a40d373ea3295c043dfa1552d7dba04f65658400460",
-    ),
-    (
-        "lookoutequipment",
-        "ef08d662c797e203b6e1f099551e3e86c39bae110a1c3c5f7b0a57b70d78b859",
     ),
     (
         "m2",
@@ -1353,10 +1353,6 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
         "67299d056eb1f24115a29d17fad0604078e3004f906aaf2e652e3404a3aaef46",
     ),
     (
-        "proton",
-        "55c4c69c18d5a959393de4d95c0a4bd4efbd13d46b96dd561bc0a90086126ec3",
-    ),
-    (
         "qapps",
         "f63818d1231b2554eb39e86e6a0bd7f1ffe9339c1494730cd95cf692a4aa32f1",
     ),
@@ -1494,7 +1490,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "sagemaker",
-        "e962cedb59469b5b1126a0cd410edae10c2915d2699a781846a0f6938448a1d5",
+        "49829257955cfb603f08a091c4e77ea62d132a01b646a76b1bc01cbc1fa26005",
     ),
     (
         "sagemaker-a2i-runtime",
@@ -1810,7 +1806,7 @@ pub(super) const FINGERPRINTS: &[(&str, &str)] = &[
     ),
     (
         "workspaces",
-        "c0833d739437b6814322cb4981c8be2e46addcb6d94bb4c330485e092ddb96c4",
+        "e3370107a8d97c890b1e3413810a7afa9efca39b34bbd8ce89ef706ef83b7d7b",
     ),
     (
         "workspaces-instances",

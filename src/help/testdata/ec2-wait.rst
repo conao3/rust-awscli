@@ -1,5 +1,5 @@
 .. meta::
-   :description: Use the AWS CLI 2.44.8 to run the ec2 wait command.
+   :description: Use the AWS CLI 2.44.9 to run the ec2 wait command.
 
 
 
